@@ -16,15 +16,15 @@ import re
 
 TYPE_MAP = {'地板': 'Floor', '墙面': 'Wall', '天花板': 'Top', '贴地': 'Carpet'}
 AUX_PREFIX = ('99', '199', '299')
-WEARABLE_PREFIX = (
-    'clothes', 'babyclothes', 'hat', 'hats', 'crown', 'hairpin', 'veil', 'glasses', 'glass', 'sunglasses',
-    'facemask', 'mask', 'necklace', 'earring', 'bracelets', 'backdecoration', 'beard', 'pacifier',
-    'hand', 'handheld', 'petcrown', 'petnecklace', 'outfit', 'colorcloth',
-)
 
 
-def is_wearable(pid):
-    return pid.split('_')[0].lower() in WEARABLE_PREFIX
+def is_resource_item(pid):
+    """PRD 编号为非数字前缀的资源名物品（clothes_/cloth_/glasses_/hat_/outfit_ 等）。
+
+    这类物品不生成房间本地预制件：创建模式记为 smallBoxResource，只在小箱 pos 写同名空占位节点，
+    运行时由 NewUIController 回退 yifu（toolcloth.prefab）模板自动生成 DragCloth。
+    """
+    return bool(pid) and not pid[0].isdigit()
 
 
 # 「程序Notes」里的灯光描述：常规光：5 / 弱光：2.5 / 亮度：暖光灯、常规光5
@@ -35,7 +35,10 @@ LIGHT_RE = re.compile(r'(?:亮度\s*[：:]?\s*)?(' + '|'.join(LIGHT_LEVELS) + r'
 
 
 def parse_light(notes):
-    """从程序Notes中识别灯光：返回 {'light','lighting','brightness','lightNote'}，无灯光返回 None。"""
+    """从程序Notes中识别灯光：返回 {'light','lighting','brightness','lightNote'}，无灯光返回 None。
+
+    lighting（isLighting）默认 False，由模型在生成计划时根据 PRD 描述判断后填写。
+    """
     text = (notes or '').replace(' ', '')
     match = LIGHT_RE.search(text)
     if not match:
@@ -45,7 +48,7 @@ def parse_light(notes):
     level = LIGHT_VALUE_LEVELS.get(float(value), LIGHT_LEVELS[word]) if value else LIGHT_LEVELS[word]
     return {
         'light': True,
-        'lighting': True,
+        'lighting': False,
         'brightness': level,
         'lightNote': match.group(0),
     }
@@ -75,14 +78,14 @@ def read_json(path):
 
 
 def box_contents(path, room):
-    """读取箱体 pos 下的同名占位节点（含穿戴类）。"""
+    """读取箱体 pos 下的同名占位节点（含穿戴/资源名前缀类，如 clothes_/cloth_/glasses_）。"""
     if not os.path.isfile(path):
         return []
     with open(path, encoding='utf-8', errors='ignore') as f:
         text = f.read()
     pattern = re.compile(
         r'^  m_Name: (' + re.escape(room) + r'_\d+(?:_\d+)?'
-        r'|(?:clothes|babyclothes|glasses|glass|hat|crown|necklace|handheld)_\d+)$', re.M)
+        r'|[A-Za-z][A-Za-z0-9_]*_\d+)$', re.M)
     return pattern.findall(text)
 
 
@@ -169,8 +172,8 @@ def main():
         pid = row['id']
         kind = classify(row)
         place = placement_of(row, kind)
-        wearable = kind == 'item' and is_wearable(pid)
-        if wearable:
+        resource_item = kind == 'item' and is_resource_item(pid)
+        if resource_item:
             base = pid
             if base.lower().startswith('glass_'):
                 base = 'glasses_' + base[len('glass_'):]
@@ -184,6 +187,7 @@ def main():
             'attr': row.get('attr', ''),
             'kind': kind,
             'placement': place,
+            'creationMode': 'smallBoxResource' if resource_item else 'prefab',
             'folder': folder,
             'prefabName': base,
             'expectedCount': int(row.get('count', 0) or 0),
@@ -197,6 +201,9 @@ def main():
             'dropSound': '',
             'light': False,
             'lighting': False,
+            # 大箱出箱后默认点亮：模型读 PRD 后填写（大箱内家具且名称/说明明确【开箱后默认打开】填 true），
+            # 生成器只读该字段写入箱体 initiallyLitFurnitureIds，不做关键词推断
+            'initiallyLitAfterUnbox': False,
             'brightness': None,
             'lightNote': '',
             'drink': '通用_喝' in (row.get('commonRule') or ''),
@@ -210,6 +217,44 @@ def main():
             # PRD「拖拽交互效果」「人类/怪物NPC 交互动画」原文，供模型判断手持后是否需要播一次性动作
             'dragEffect': row.get('dragEffect') or '',
             'npcAnim': row.get('npcAnim') or '',
+            # 手持自动打开：dragEffect 含「拖拽到npc手上自动打开」时由模型填 true，生成器补 icon_1/icon_2 外观与 HandPaperVisualFeature
+            'handOpen': False,
+            # 屏幕循环切换：click 含「单击开机/切换屏幕/关机」时由模型填 true，生成器补 btn1/screens 与 ScreenCycleFeature
+            'screenCycle': False,
+            # 物品音响（通用_音响）：commonRule 含「通用_音响」自动识别；
+            # 生成器 EnsureAudio 补 btn1/music 粒子/指示灯与 AudioItemFeature，并配置 DragItem 特殊物品参数
+            'audio': '通用_音响' in (row.get('commonRule') or ''),
+            # 音响音轨粒子资源名（默认从 particle1..3 提取 ITEM_xxx，缺失时用 ITEM_Music01/02/03）
+            # 与 BGM 音轨名（默认 room{房间}_1..N，可由模型按实际音频名覆盖）
+            'audioParticles': [],
+            'audioSounds': [],
+            'audioSwitchSound': 'object_door_open',
+            # 拖拽触发粒子：仅当 dragEffect 含「拖拽时，触发粒子效果」类描述时，模型才读 particle1/2/3 提取粒子资源名（如 ITEM_DragPillow）；否则留空
+            'dragParticle': '',
+            # 拖拽循环音效名，可选；PRD 未要求时留空（通用_染发行留空时生成器默认 object_oil_pour_loop）
+            'dragParticleSound': '',
+            # 通用_染发染发色：#RRGGBB，由模型按美术主色/PRD 说明填写；空串保留粒子默认颜色
+            'hairDyeColor': '',
+            # 嘴唇变色（涂口红）：dragEffect 含「拖拽到npc脸上可以涂口红」类描述时由模型填 #RRGGBB；空串不挂 LipColorFeature
+            'lipColor': '',
+            # 美术复用别名：{编号}.png 不存在但 PRD artNote=复用且房间有可复用贴图时，由模型填写实际贴图名（如 2122）
+            'artName': '',
+            # 灯具粒子：light=true 且 click 为打开/关闭灯具时，模型读 particle1/particle2 提取 ITEM_xxx；无则空串
+            'lightOnParticle': '',
+            'lightOffParticle': '',
+            # 单击拆袋生成新物品：click 含「单击可拆袋掉落袋中物品（新物品生成），无法复原」时，
+            # 模型必须先向用户确认产出物品的 PRD id（不得猜测）；用户未指出时需询问，确认后填入
+            'clickUnwrapItemId': '',
+            # 拆袋粒子资源名，可选；模型读 particle1 提取 ITEM_xxx
+            'clickUnwrapParticle': '',
+            # 单击生成物品：click 含「单击生成XX」/「单击可生成新物品【XX】」时，
+            # 模型必须先向用户确认产出物品的 PRD id（不得猜测）；用户未指出时需询问，确认后填入
+            'clickSpawnItemId': '',
+            # 单击开关粒子与循环音效：click 含「单击可打开/关闭XX」且 particle1..3 有 ITEM_xxx 粒子时，
+            # 模型读 click 与粒子列后填粒子预制体名（如 44_147 吹风机填 ITEM_Dryer）；空串不挂单击特效
+            'clickParticle': '',
+            # 单击打开时持续播放的循环音效名（如 object_hair_dryer_loop），PRD 明确要求时填写
+            'clickParticleSound': '',
             # 手持后播放一次性动作（如举哑铃）：模型读 dragEffect 后填写，生成器只读这些字段
             # holdWorkout=true 时给物品挂 DumbbellWorkoutFeature；动作索引人形 22=22juyalin
             'holdWorkout': False,
@@ -227,6 +272,12 @@ def main():
             # 柜门/抽屉开合：柜门填 cabinet、抽屉填 drawer、空串表示不补（生成器只读这两个字段）
             'openClose': '',
             'openCloseCount': 0,
+            # 放置白名单/黑名单：接收方只能收纳指定物品时，模型按 notes 填写物品预制件名，多个用逗号分隔（如 44_96）
+            'placementAllowedNames': '',
+            'placementExcludedNames': '',
+            # 长条物品容器：容器需要收纳细长物并保持竖直时，模型判断后填写（如 44_97 牙刷杯放 44_96 牙刷）
+            'longItemContainer': False,
+            'keepLongItemVertical': False,
             'commonRule': row.get('commonRule') or '',
             'exists': bool(variants),
             'prefabs': variants,
@@ -247,9 +298,20 @@ def main():
         if light:
             entry.update(light)
 
+        if entry['audio']:
+            particles = []
+            for key in ('particle1', 'particle2', 'particle3'):
+                m = re.search(r'ITEM_[A-Za-z0-9_]+', row.get(key) or '')
+                if m:
+                    particles.append(m.group(0))
+            if not particles:
+                particles = ['ITEM_Music01', 'ITEM_Music02', 'ITEM_Music03']
+            entry['audioParticles'] = particles
+            entry['audioSounds'] = [f'room{room}_{i + 1}' for i in range(len(particles))]
+
         if not variants:
-            if wearable:
-                entry['issues'].append('穿戴类：不建预制件，箱内写资源名即可')
+            if resource_item:
+                entry['issues'].append('小箱资源名：不建预制件，后续在小箱 pos 添加同名空占位节点，运行时用 yifu 模板生成')
             elif pid[:3] in AUX_PREFIX:
                 entry['issues'].append('辅助/系统编号，确认是否属于 PRD')
             elif base in nested_index:
@@ -276,7 +338,7 @@ def main():
         elif place == 'smallBox':
             hits = [b for b, names in small_boxes.items() if any(n == base or n.startswith(base + '_') for n in names)]
             entry['box'] = hits
-            if (variants or wearable) and not hits:
+            if (variants or resource_item) and not hits:
                 if base in nested_index:
                     entry['issues'].append('由 ' + ', '.join(sorted(nested_index[base])) + ' 内嵌/生成')
                 else:
@@ -288,6 +350,9 @@ def main():
         elif place == 'spawnOnly':
             entry['issues'].append('运行时生成，无需入箱（确认由哪个 Feature 生成）')
 
+        if resource_item and place != 'smallBox':
+            entry['issues'].append('资源名物品仅支持放入小箱 pos（大箱/房间数据不会按模板自动生成）')
+
         if duplicate_ids.get(pid, 0) > 1:
             entry['issues'].append(f'PRD 中该编号出现 {duplicate_ids[pid]} 次，按区域分别落位')
 
@@ -296,7 +361,7 @@ def main():
 
     # 模板只做“同类、优先同放置位置”的建议；灯具优先克隆同房间灯具基准（结构见 44_7）
     for entry in plan:
-        if entry['exists'] or is_wearable(entry['id']):
+        if entry['exists'] or entry['creationMode'] == 'smallBoxResource':
             continue
         pool = [e for e in plan if e['exists'] and e['attr'] == entry['attr']]
         if entry['light']:
@@ -313,6 +378,13 @@ def main():
                 non_lamp = [e for e in plan if e['exists'] and not e['light'] and e['kind'] == entry['kind']]
             if non_lamp:
                 pool = non_lamp
+        if entry['audio'] and pool:
+            # 音响优先克隆同房间已有音响模板（保留音乐节点/指示灯位置），没有时由生成器补齐结构
+            audio_pool = [e for e in pool if e['audio']]
+            if audio_pool:
+                pool = audio_pool
+            else:
+                entry['issues'].append('音响：房间内没有音响模板，生成器会从普通物品模板补 btn1/music/指示灯/AudioItemFeature，仍需本房间 AudioItemFeature.cs 副本')
         if entry['drink'] and pool:
             # 可饮用物品优先克隆同房间已有的可饮用模板，直接继承 drink/water/receiveWater 与饮品 Feature
             drink_pool = [e for e in pool if e['drink']]
@@ -360,15 +432,15 @@ def main():
     for e in wrong:
         print(f'   - {e["id"]} {e["name"]}: ' + '; '.join(e['issues']))
     lights = [e for e in plan if e['light']]
-    print(f'[plan] 灯光（isLight/isLighting + brightness）：{len(lights)} 行')
+    print(f'[plan] 灯光（isLight + brightness；lighting 由模型按 PRD 判定后填写）：{len(lights)} 行')
     for e in lights:
-        print(f'   - {e["id"]} {e["name"]}: {e["lightNote"]} -> brightness {e["brightness"]}')
+        print(f'   - {e["id"]} {e["name"]}: {e["lightNote"]} -> brightness {e["brightness"]}, isLighting={int(e["lighting"])}')
     if extras:
         print(f'[plan] 非 PRD 预制件 {len(extras)} 个（变体/辅助/历史遗留）：' + ', '.join(extras[:20]) + (' ...' if len(extras) > 20 else ''))
     print(f'[plan] 计划已写入 {args.out}')
 
 
-INFO_PREFIXES = ('运行时生成', '穿戴类', '由 ', '辅助/系统编号', 'PRD 中该编号出现')
+INFO_PREFIXES = ('运行时生成', '小箱资源名', '由 ', '辅助/系统编号', 'PRD 中该编号出现')
 
 
 def index_nested_names(prefabs):
