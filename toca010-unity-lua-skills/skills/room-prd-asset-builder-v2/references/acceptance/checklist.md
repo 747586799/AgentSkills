@@ -4,8 +4,10 @@
 
 ## 0. 运行轻量校验脚本（只读）
 
+以下脚本路径相对于本 skill 根目录（`SKILL.md` 所在目录）：
+
 ```bash
-python3 .trae/skills/room-prd-asset-builder-v2/scripts/audit_check.py \
+python3 scripts/audit_check.py \
   --plan /tmp/plan<房间>.json --assets Assets --out /tmp/audit<房间>.json
 ```
 
@@ -30,7 +32,7 @@ python3 .trae/skills/room-prd-asset-builder-v2/scripts/audit_check.py \
 - 固定家具：`isFixed=1` + 写 `StreamingAssets/Level{N}_furnituredata.json`；不进箱。
 - 非固定家具：进大箱；物品按「放置在物品箱中 / 放置在家具箱中」决定进小箱还是大箱。
 - 创建模式：PRD 物品编号为非数字前缀（`clothes_`/`cloth_`/`glasses_`/`hat_`/`outfit_` 等）时 `creationMode=smallBoxResource`，**禁止生成房间预制件**；只在小箱 `pos` 添加同名空占位节点，运行时由 `NewUIController` 回退 `yifu`（`toolcloth.prefab`）模板生成 `DragCloth`。
-- **Feature 开发规则**：交互实现只看 `Level{N}/Script/Features`，规则见 `.trae/rules/room-feature-development.md`。
+- **Feature 开发规则**：交互实现只看 `Level{N}/Script/Features`，规则见 `room-feature-development.md`（Trae：`.trae/rules/room-feature-development.md`；Antigravity：`.agents/AGENTS.md`）。
 - 不新建第 5 个派生类；`DragItem{N}`/`NewUIController{N}` 只放无法组件化的一次性逻辑。
 - 房间隔离：预制件里不得出现 `Level{M}`（M≠当前房间）的脚本或资源；`PlacementFilterFeature`/`PlacementTargetFilter`、`DrinkFeature`/`WaterCupFeature`、`LightFeature`、`DragEffectFeature`、`HairDyeFeature`、`LipColorFeature`、`HandPaperVisualFeature`、`DumbbellWorkoutFeature`、`ScreenCycleFeature`、`ClickToggleEffectFeature`、`UnwrapFeature`、`ClickSpawnFeature`、`DragVisualFeature`、`AudioItemFeature`、`FrameOpenCloseFeature`、`CabinetFeature`、`RoomClockFeature`、`SleepToggleFeature` 等必须用本房间 `Assets/Level{N}/Script/Features` 副本。
 - 场景里不得内嵌本房间可拖预制件（会造成跨包）；固定家具走 `furnituredata.json`。

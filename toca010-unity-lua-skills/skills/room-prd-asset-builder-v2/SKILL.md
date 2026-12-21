@@ -30,10 +30,12 @@ description: 按房间 PRD 分层装配家具与物品资产：按类型取基�
 
 ## 阶段 0：抽取 PRD 与生成计划
 
-```bash
-python3 .trae/skills/room-prd-asset-builder-v2/scripts/prd_extract.py <prd.xlsx> -o /tmp/prd<房间>.json
+下列脚本路径均**相对于本 skill 根目录（`SKILL.md` 所在目录）**，在 Trae、Antigravity 等不同目录结构下执行时以当前 skill 目录为基准解析：
 
-python3 .trae/skills/room-prd-asset-builder-v2/scripts/plan_assets.py \
+```bash
+python3 scripts/prd_extract.py <prd.xlsx> -o /tmp/prd<房间>.json
+
+python3 scripts/plan_assets.py \
   --prd /tmp/prd<房间>.json --room <房间> --assets Assets --out /tmp/plan<房间>.json
 ```
 
@@ -96,7 +98,7 @@ python3 .trae/skills/room-prd-asset-builder-v2/scripts/plan_assets.py \
 必须执行 [references/acceptance/checklist.md](references/acceptance/checklist.md)，并运行轻量校验脚本：
 
 ```bash
-python3 .trae/skills/room-prd-asset-builder-v2/scripts/audit_check.py \
+python3 scripts/audit_check.py \
   --plan /tmp/plan<房间>.json --assets Assets --out /tmp/audit<房间>.json
 ```
 

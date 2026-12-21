@@ -2,12 +2,14 @@
 
 ## 1. 脚本入口
 
+以下脚本路径均相对于本 skill 根目录（`SKILL.md` 所在目录）：
+
 ```bash
 # 阶段 0：抽取 PRD
-python3 .trae/skills/room-prd-asset-builder-v2/scripts/prd_extract.py <prd.xlsx> -o /tmp/prd<房间>.json
+python3 scripts/prd_extract.py <prd.xlsx> -o /tmp/prd<房间>.json
 
 # 阶段 1：生成计划与体检
-python3 .trae/skills/room-prd-asset-builder-v2/scripts/plan_assets.py \
+python3 scripts/plan_assets.py \
   --prd /tmp/prd<房间>.json --room <房间> --assets Assets --out /tmp/plan<房间>.json
 ```
 
