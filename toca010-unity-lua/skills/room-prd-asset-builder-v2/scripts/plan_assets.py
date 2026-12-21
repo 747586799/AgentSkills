@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """把 PRD JSON 与房间实际资产对齐，产出可执行的生成计划。
 
-输出 plan.json：每行给出 目录/预制件名/类型/Fixed/建议模板/是否已存在/是否已入箱；
+输出 plan.json：每行给出 目录/预制件名/类型/Fixed/是否已存在/是否已入箱；
+生成器按类型规范从零构建预制件，不再克隆现有模板。
 同时打印缺失、多余、数量不一致等体检结果。
 
 用法：
@@ -117,13 +118,6 @@ def placement_of(row, kind):
     return 'spawnOnly'
 
 
-def pick_template(rows_by_attr, row, kind):
-    candidates = rows_by_attr.get(row.get('attr'), [])
-    same_place = [c for c in candidates if c['place'] == row.get('place')]
-    pool = same_place or candidates
-    return pool[0]['prefab'] if pool else None
-
-
 def main():
     parser = argparse.ArgumentParser(description='生成房间资产计划')
     parser.add_argument('--prd', required=True)
@@ -208,7 +202,7 @@ def main():
             'lightNote': '',
             'drink': '通用_喝' in (row.get('commonRule') or ''),
             # 可饮用物品的分类与液体表现，由「生成计划时的模型」按 PRD 名称/说明填写：
-            # drinkKind: cup（可接水/倒水的杯子）/ bottle（一次性饮料）/ infinite（无限续杯）/ 空串（生成器按模板节点推断）
+            # drinkKind: cup（可接水/倒水的杯子）/ bottle（一次性饮料）/ infinite（无限续杯）；空串时生成器告警并按 cup 构建
             # drinkType: normal / hot / soda，空串按 normal
             # drinkColor: #RRGGBB 倒出颜色，空串则沿用 DrinkFeature 默认取色规则
             'drinkKind': '',
@@ -221,6 +215,8 @@ def main():
             'handOpen': False,
             # 屏幕循环切换：click 含「单击开机/切换屏幕/关机」时由模型填 true，生成器补 btn1/screens 与 ScreenCycleFeature
             'screenCycle': False,
+            # 梳子类物品（名称含「梳」）：模型填 true，生成器补 DragEffectFeature(ITEM_Comb) + 本房间 CombFeature，拖拽接触头发/宠物区域时切换粒子颜色
+            'comb': False,
             # 物品音响（通用_音响）：commonRule 含「通用_音响」自动识别；
             # 生成器 EnsureAudio 补 btn1/music 粒子/指示灯与 AudioItemFeature，并配置 DragItem 特殊物品参数
             'audio': '通用_音响' in (row.get('commonRule') or ''),
@@ -283,7 +279,6 @@ def main():
             'matchedRules': [],
             'exists': bool(variants),
             'prefabs': variants,
-            'template': None,
             'box': None,
             'issues': [],
         }
@@ -361,51 +356,7 @@ def main():
         plan.append(entry)
         known.append((base, variants))
 
-    # 模板只做“同类、优先同放置位置”的建议；灯具优先克隆同房间灯具基准（结构见 44_7）
-    for entry in plan:
-        if entry['exists'] or entry['creationMode'] == 'smallBoxResource':
-            continue
-        pool = [e for e in plan if e['exists'] and e['attr'] == entry['attr']]
-        if entry['light']:
-            lamp_pool = [e for e in pool if e['light']]
-            if not lamp_pool:
-                # 同房间可能只有固定家具形态的灯具基准，跨「道具属性」复用其结构
-                lamp_pool = [e for e in plan if e['exists'] and e['light'] and e['kind'] == entry['kind']]
-            if lamp_pool:
-                pool = lamp_pool
-        else:
-            # 非灯具不克隆灯具结构，优先找同房间非灯具外壳
-            non_lamp = [e for e in pool if not e['light']]
-            if not non_lamp:
-                non_lamp = [e for e in plan if e['exists'] and not e['light'] and e['kind'] == entry['kind']]
-            if non_lamp:
-                pool = non_lamp
-        if entry['audio'] and pool:
-            # 音响优先克隆同房间已有音响模板（保留音乐节点/指示灯位置），没有时由生成器补齐结构
-            audio_pool = [e for e in pool if e['audio']]
-            if audio_pool:
-                pool = audio_pool
-            else:
-                entry['issues'].append('音响：房间内没有音响模板，生成器会从普通物品模板补 btn1/music/指示灯/AudioItemFeature，仍需本房间 AudioItemFeature.cs 副本')
-        if entry['drink'] and pool:
-            # 可饮用物品优先克隆同房间已有的可饮用模板，直接继承 drink/water/receiveWater 与饮品 Feature
-            drink_pool = [e for e in pool if e['drink']]
-            if drink_pool:
-                pool = drink_pool
-            else:
-                entry['issues'].append('可饮用：房间内没有可饮用模板，生成后需按「可饮用物品」小节补 drink/water/receiveWater')
-        if not pool:
-            # 同属性没有可用模板时，回落到同房间同类外壳，结构与 Feature 需后续人工调整
-            pool = [e for e in plan if e['exists'] and e['kind'] == entry['kind']]
-            if pool:
-                entry['issues'].append('非同属性模板：仅克隆外壳，需按 PRD 调整结构与 Feature')
-        same_place = [e for e in pool if e['type'] == entry['type']]
-        source = (same_place or pool)
-        entry['template'] = source[0]['prefabs'][0] if source else None
-        if not entry['template']:
-            entry['issues'].append('房间内没有同类模板，需先手工建一个基准预制件')
-        elif entry['light'] and not source[0]['light']:
-            entry['issues'].append('灯具：房间内没有灯具模板，生成后需按 44_7 结构补 LightFeature')
+    # 生成器按 kind/type 从零构建基线，不再选择或克隆房间现有预制体模板。
 
     referenced = set()
     for base, variants in known:
@@ -429,7 +380,7 @@ def main():
     print(f'[plan] 房间 {room}：PRD {len(plan)} 行，已有预制件 {sum(1 for e in plan if e["exists"])} 行')
     print(f'[plan] 缺少预制件：{len(missing)}')
     for e in missing:
-        print(f'   - {e["id"]} {e["name"]} ({e["attr"]}, {e["placement"]}) 模板={e["template"]}')
+        print(f'   - {e["id"]} {e["name"]} ({e["attr"]}, {e["placement"]})')
     print(f'[plan] 待处理问题：{len(wrong)}')
     for e in wrong:
         print(f'   - {e["id"]} {e["name"]}: ' + '; '.join(e['issues']))

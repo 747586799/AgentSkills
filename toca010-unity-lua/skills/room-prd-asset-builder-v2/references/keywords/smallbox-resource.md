@@ -3,14 +3,14 @@
 - 规则 id：`smallbox-resource`
 - 触发来源：PRD 物品编号为非数字前缀的资源名（如 `clothes_206`、`cloth_xxx`、`glass_24`/`glasses_24`、`hand_3`、`outfit_xxx`、`colorcloth_xxx`、`babyclothes_xxx`、`hat_xxx` 等）
 - 适用：`kind=item`，`placement=smallBox`
-- 产物摘要：`creationMode=smallBoxResource`、不建预制件、不选模板、小箱 `pos` 下同名空占位节点。
+- 产物摘要：`creationMode=smallBoxResource`、不建预制件、不走生成器、小箱 `pos` 下同名空占位节点。
 
 ## 规则（`plan_assets.py` 自动判定）
 
 当 PRD 的**物品**编号不是数字开头时，`plan_assets.py` 会判定 `creationMode = "smallBoxResource"`：
 
-- `prefabName` 保留 PRD 原始资源名（`glass_` 归一为 `glasses_`），**不找模板、不生成预制件、不写入 `level{房间}_items.unity3d`**；生成器 `RoomPrdPrefabGenerator.Generate` 对 `prefabName` 不以 `{房间}_` 开头的行会自动跳过。
-- **禁止生成房间预制件或选模板**。
+- `prefabName` 保留 PRD 原始资源名（`glass_` 归一为 `glasses_`），**不生成预制件、不走生成器、不写入 `level{房间}_items.unity3d`**；生成器 `RoomPrdPrefabGenerator.Generate` 对 `prefabName` 不以 `{房间}_` 开头的行会自动跳过。
+- **禁止生成房间预制件**。
 
 ## 后续入箱
 

@@ -10,13 +10,15 @@
 - **可饮用物品的液体美术与判定区几何**：`drink`/`receiveWater` 已按占位比例建好、`DrinkFeature`/`WaterCupFeature` 已挂并回填字段，但 `water` 图形、`drink`/`receiveWater` 贴合位置要按美术调；杯子缺 `water` 时接水不可见。
 - **喝完后按角色播放表情的 `DrinkFeature.afterDrinkFaces`**：PRD 宠物/角色交互说明写“播放完【吃喝】后立马播放【emo】”等时，在对应物品的 `DrinkFeature.afterDrinkFaces` 手动添加角色 + 表情索引；生成器不自动填。
 - **手持一次性动作 Feature 的房间副本**：生成器只挂已存在的 `DumbbellWorkoutFeature`，缺文件时需从 Level44 复制并改命名空间。
+- **挂钟按当前时间显示（`clock`）**：生成器暂不自动装配；需人工在 `icon` 下补 `hour`/`minute` 两个 Image 指针节点（`raycastTarget=0`，pivot 对齐指针红色轴心，`anchoredPosition` 对齐表盘圆心），从 Level44 复制 `RoomClockFeature.cs` 到本房间 `Script/Features` 并改命名空间，回填 `hourHand`/`minuteHand`/`hourAngleOffset`/`minuteAngleOffset`（贴图朝上填 0、朝右填 90）；侧栏预览需固定 12 点，参考 44_143。
+- **正面床被子开合 + 睡眠/清醒切换（`bed-sleep`）**：生成器暂不自动装配；需人工补根节点直接子节点 `sleeproom`/`sleeproom_N`（Layer 5、`BoxCollider2D`、`SleepRoomProfile`）、被子掀开/盖好两套外观与透明点击按钮，从 Level44 复制 `SleepToggleFeature.cs` 到本房间并改命名空间，回填 `toggleButton`/`openVisual`/`closedVisual`/`sleepRooms` 且 `statusIndex=2`（**禁止用 `statuses[0]`**，公共落位逻辑把它当“不可睡”）；宠物与 `petsleeproom` 不参与，参考 44_106。
 - **手持自动打开的 `icon_1`/`icon_2` 尺寸位置与房间 Feature 副本**：`{编号}_1.png` 缺失时用 `icon` 占位；生成器只挂已存在的本房间 `HandPaperVisualFeature`。
 - **屏幕切换的 `screens` 位置与 `btn1` 范围**：按 `icon` 居中占位；本房间缺 `ScreenCycleFeature` 时需补齐副本。
 - **单击拆袋/生成物品的 `btn1` 范围、粒子与生成位置、产出预制件存在性**：`EnsureClickUnwrap`/`EnsureClickSpawn` 已自动补组件，产出 id 为空时会告警提示先询问用户；产出预制件必须存在。
 - **「通用_素材变化02」的落点自动折叠/堆叠与拖动限制**：`EnsureDragVisual` 已自动挂 `DragVisualFeature`，但按落点切换展开/折叠、堆叠区和被堆叠锁定仍需人工补房间 Feature（参考 `YogaMatFeature`）。
 - **「通用_素材变化01/02」缺 A/B 贴图或本房间 `DragVisualFeature` 副本时的告警项**。
 - **物品灯具的 `open`/`flame`/燃烧熄灭粒子位置尺寸**：图已按 `{编号}_k.png` 自动替换、粒子已自动挂接，但 `anchoredPosition` 为占位值需按美术微调。
-- **大箱 `FurnitureBoxFeature.initiallyLitFurnitureIds` 的核对**：生成器 `UpdateBigBoxInitiallyLitFurniture` 已按 plan 的 `initiallyLitAfterUnbox` 自动写入并清理模板残留的别房间 ID；若使用旧 plan 未填该字段，需改用新 plan 或在 plan 行补 `initiallyLitAfterUnbox: true` 后重跑生成器。
+- **大箱 `FurnitureBoxFeature.initiallyLitFurnitureIds` 的核对**：生成器 `UpdateBigBoxInitiallyLitFurniture` 已按 plan 的 `initiallyLitAfterUnbox` 自动写入并清理残留的别房间 ID；若使用旧 plan 未填该字段，需改用新 plan 或在 plan 行补 `initiallyLitAfterUnbox: true` 后重跑生成器。
 - **拖拽粒子子节点的位置/缩放/层级与 `DragEffectFeature` 房间副本**：生成器只挂已存在的本房间 `DragEffectFeature`，粒子按公共预制体默认尺寸居中实例化。
 - **容器上的 `LongItemPlacement`** 与几何按美术检查。
 - **物品音响（`通用_音响`）**：本房间 `AudioItemFeature.cs` 副本、BGM 实际音轨名与 `itemdata.json` 初始摆放（结构/组件已由 `EnsureAudio` 自动补齐，音轨名先按 `room{N}_1..N` 占位，粒子/指示灯位置需美术微调）。

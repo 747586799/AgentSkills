@@ -10,11 +10,11 @@
 
 - `plan_assets.py` 自动置 `drink = '通用_喝' in commonRule`。
 - 模型在阶段 3 填写（仅 `drink=true` 的行）：
-  - `drinkKind`：名称/说明是杯子（杯、马克杯、纸杯、咖啡杯等，能接水或互相倒水）→ `cup`；一次性瓶/罐装饮料 → `bottle`；可无限次饮用、倒出（如饮料机出杯、续杯）→ `infinite`。留空时生成器按克隆模板是否已有 `water` / `receiveWater` 推断。
+  - `drinkKind`：名称/说明是杯子（杯、马克杯、纸杯、咖啡杯等，能接水或互相倒水）→ `cup`；一次性瓶/罐装饮料 → `bottle`；可无限次饮用、倒出（如饮料机出杯、续杯）→ `infinite`。留空或非法时生成器告警并按 `cup` 构建（从零构建无模板节点可推断）。
   - `drinkType`：名称/说明含热饮（热咖啡、热茶、热水）→ `hot`；含汽水/气泡饮料 → `soda`；其余 → `normal` 或留空。
   - `drinkColor`：能明确液体颜色（如橙汁、可乐、牛奶）时写 `#RRGGBB`；不确定就留空，生成后按美术再调。
   - `specialRule` 含 `特殊_液体混合` 时必须填 `drinkKind=cup`（留空时生成器也会按该规则兜底为 `cup`）。
-- 可饮用行做模板选择时，`plan_assets.py` 会优先挑同房间**同样可饮用**的模板；房间内没有可饮用模板时会在 `issues` 里提示，生成器仍会补 drink 区与 `DrinkFeature`。此时建议在计划里明确填 `drinkKind=cup`，让生成器补 `receiveWater` 与 `WaterCupFeature`；`water` 图形始终需要人工补。
+- 生成器不再挑选/克隆模板：可饮用行直接从零构建 drink 区与 `DrinkFeature`，建议始终显式填 `drinkKind`；`water` 图形始终需要按美术复核/人工补。
 
 ## 三种形态
 
@@ -31,7 +31,7 @@
 | `drink` | 根节点直接子节点，**必须有**；只有 `RectTransform`，Layer `5`；是饮用与倒水的判定区（与角色 `Mouth` 或其他杯的 `receiveWater` 做世界矩形重叠判定）。35_3086 为 `98.45×38.79 @ (-0.08, 44.21)` |
 | `water` | 液体图层 `Image`，Layer `5`；初始 `alpha=0` 表示空杯，`alpha=1` 表示满液。着色/淡出就是液体表现；无水节点即无限饮料。**层级必须在 `icon` 之下（被空杯图遮挡）**：`water` 在前、`icon` 紧随其上，不能反过来盖住空杯图 |
 | `receiveWater` | 仅杯子（能承接倒入/液体混合）：Layer `5`、`RectTransform` + `BoxCollider2D isTrigger=1`（尺寸与 `drink` 相同/对齐，35_3086 碰撞体 `98.45×38.79`）、节点默认 `active=true`；其他容器拖到它上面即可倒水并混色 |
-| `icon` | 空容器外观。`cup`：用空杯图 `{编号}.png` 且常显 `alpha=1`（水层淡出后露出）；`bottle`：用空杯图 `{编号}_1.png` 初始 `alpha=0`，`DrinkFeature` 用尽时 `water` 淡出、`icon` 淡入（参考 35_1066）；`infinite`：可沿用模板 `icon` |
+| `icon` | 空容器外观。`cup`：用空杯图 `{编号}.png` 且常显 `alpha=1`（水层淡出后露出）；`bottle`：用空杯图 `{编号}_1.png` 初始 `alpha=0`，`DrinkFeature` 用尽时 `water` 淡出、`icon` 淡入（参考 35_1066）；`infinite`：沿用基线 `icon`（`{编号}.png`） |
 | `DrinkFeature` | 挂根节点。`liquidType`：`0 普通 / 1 热饮 / 2 汽水`；`overridePourColor` + `pourColor` 控制倒出颜色。倒出颜色解析与 Level43 对齐：有水层且非空取水层实际 RGB → `overridePourColor` 时取 `pourColor` → 根 `Image` 有效 RGB → 已配置的非白色 `pourColor` → 旧默认色；空杯接收时先把 `water` 的 RGB 设为目标色、alpha=0 再 1 秒淡入，避免从白色渐变导致颜色不符 |
 | `WaterCupFeature` | 仅杯子，挂根节点。`initialLiquidType` 默认 `0`；`pourVisual` 可选壶嘴水流节点 |
 
@@ -88,10 +88,10 @@ PRD `specialRule` 含 `特殊_液体混合`（如 32/33 饮品、47~51/53 玻璃
 - 只对根节点带 `DragItem` 的物品生效；家具误标 `通用_喝` 时只告警跳过。
 - `drink` 缺失时按占位比例补：宽 `0.7×root宽`、高 `0.25×root高`、中心 `y=0.38×root高`，Layer `5`，**必须按美术微调**。
 - 挂 `DrinkFeature`；`drinkType` 非空时写 `liquidType`，`drinkColor` 非空时写 `overridePourColor=1` + `pourColor`。
-- `drinkKind=cup`/模板推断为 cup 时：补 `receiveWater`（Layer `5` + `BoxCollider2D isTrigger`，尺寸位置跟 `drink` 一致、确保 `active=true`）、挂 `WaterCupFeature` 并在 `drinkType` 非空时写 `initialLiquidType`；已有 `receiveWater` 的碰撞体不覆盖。
-- 含 `特殊_液体混合` 且 plan 未填 `drinkKind` 时自动按 `cup` 处理（补 `receiveWater` + `WaterCupFeature`）。
+- `drinkKind=cup` 时：补 `receiveWater`（Layer `5` + `BoxCollider2D isTrigger`，尺寸位置跟 `drink` 一致、确保 `active=true`）、挂 `WaterCupFeature` 并在 `drinkType` 非空时写 `initialLiquidType`；已有 `receiveWater` 的碰撞体不覆盖。
+- 含 `特殊_液体混合` 且 plan 未填 `drinkKind` 时按 `cup` 处理（补 `receiveWater` + `WaterCupFeature`）。
 - 缺 `water` 的 `cup`/`bottle`：若房间贴图同时存在 `{编号}.png` 与 `{编号}_1.png`，`EnsureDrinkArtLayers` 自动补：**`cup` 用 `{编号}.png` 作 `icon` 空杯（常显 `alpha=1`）、`{编号}_1.png` 作 `water` 液体层（默认初始 `alpha=0`，空杯状态）**；`bottle` 用 `{编号}.png` 作 `water` 满杯、`{编号}_1.png` 作 `icon` 空杯（初始 `alpha=0`）。生成后 `water` 放在 `icon` 之下（`water` 置首、`icon` 紧跟其后）被空杯图遮挡；自定义美术或节点已存在时不覆盖。
-- **只补缺失节点，不删模板已有节点**：`drinkKind=infinite` 但模板带 `water`、或 `drinkKind=bottle` 但模板带 `receiveWater` 时会告警，需要人工删节点或改回 `cup`。
+- 从零构建不会预置多余节点：`infinite` 不建 `water`，`bottle` 不建 `receiveWater`；若生成后人工改 `drinkKind`，需同步增删对应节点。
 - 自动部分只保证结构可运行；液体形状、`water`/`drink`/`receiveWater` 的贴合位置、颜色与雪顶/纹理分层仍需按美术复核（缺少 `{编号}_1.png` 或自定义液体图时会保留告警）。
 
 ## 人工补齐

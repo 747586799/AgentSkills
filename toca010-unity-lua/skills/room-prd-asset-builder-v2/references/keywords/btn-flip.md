@@ -5,7 +5,7 @@
 - 适用：`kind=furniture`
 - 产物摘要：`icon/btnFlip`（默认隐藏）、`Button`、`ButtonScale`、`NightLight`、`DragFurniture{N}.btnFlip`
 - 参考：`Assets/Level35/Furniture2/35_2096.prefab`。
-- **已由生成器自动处理**（`RoomPrdPrefabGenerator.EnsureBtnFlip`）：`flip=Y` 时按下表建节点并回填引用，`flip=N` 时删掉模板继承来的 `btnFlip`。下表是生成结果与人工校验的基准。
+- **已由生成器自动处理**（`RoomPrdPrefabGenerator.EnsureBtnFlip`）：`flip=Y` 时按下表建节点并回填引用，`flip=N` 时清理已有 `btnFlip`。下表是生成结果与人工校验的基准。
 
 ## 结构要求
 
@@ -28,7 +28,7 @@
 
 ## 组合与冲突
 
-- `flip=N` 时必须删除模板继承的 `btnFlip` 并清空引用，避免残留。
+- `flip=N` 时必须清理已有 `btnFlip` 并清空引用，避免残留。
 - 与柜门/抽屉等其它 `icon` 子节点共用时保持 `btnFlip` 层级/位置在 icon 顶部之外，不遮挡内部交互。
 - 与 `通用_朝向变化` 无关（`direct` 是物品拖拽朝向，不是翻转按钮）。
 
@@ -36,4 +36,4 @@
 
 - [ ] `matchedRules` 含 `btn-flip`；`flip` 与 PRD「装修模式下能否翻转」一致。
 - [ ] `flip=Y`：`btnFlip` 位于 `icon` 下、默认 `active=false`、尺寸/位置公式正确、有 `ButtonScale` 与子层 `NightLight`（alpha=1）、`DragFurniture.btnFlip` 已回填、未挂 `ClickButton`。
-- [ ] `flip=N`：模板继承的 `btnFlip` 已删除且引用清空。
+- [ ] `flip=N`：已有 `btnFlip` 已清理且引用清空。

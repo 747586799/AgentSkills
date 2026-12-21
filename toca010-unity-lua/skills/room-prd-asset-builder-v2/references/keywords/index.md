@@ -34,6 +34,7 @@
 | `cabinet-open-close` | click 含「单击可打开/关闭柜门」「单击可打开/关闭抽屉」及同义表述 | click | `kind=furniture` | [cabinet-open-close.md](cabinet-open-close.md) | `cabinet`/`doorN`/`drawerN`、`storage/collider`、`frames`、`btnOpen`/`btnClose`、`FrameOpenCloseFeature` ×N、`CabinetFeature`、`openClose`/`openCloseCount` |
 | `lamp` | notes 灯光描述（常规光/弱光/强光+数值）；click 含打开/关闭灯具（含手持灯具、蜡烛）；`【开箱后默认打开】`/「初始打开」等 | notes / click / name | `light=true` | [lamp.md](lamp.md) | `LightFeature`、`btn1`/`open`/`flame`、亮灯图、燃烧/熄灭粒子、`brightness`/`lighting`/`initiallyLitAfterUnbox`/`lightOnParticle`/`lightOffParticle` |
 | `drag-effect` | dragEffect 含「拖拽时，触发粒子效果」类描述 | dragEffect + particle1..3 | 非染发组合时单独命中 | [drag-effect.md](drag-effect.md) | 粒子子节点、`DragEffectFeature`、`dragParticle`/`dragParticleSound` |
+| `comb` | 名称含「梳」的梳子类物品（梳子/木梳/发梳/气垫梳/梳篦等） | name | `kind=item` | [comb.md](comb.md) | `comb=true`、`DragEffectFeature` + `ITEM_Comb` 粒子、本房间 `CombFeature`（拖拽接触头发/宠物区域时切换粒子颜色，离开恢复）、`dragParticle`/`dragParticleSound` 默认值 |
 | `hand-open` | dragEffect 含「拖拽到npc手上自动打开」 | dragEffect | `kind=item` | [hand-open.md](hand-open.md) | `icon_1`/`icon_2`、`HandPaperVisualFeature`、`handOpen=true` |
 | `hold-workout` | dragEffect/npcAnim 含「拖动到模特手持后触发 XX 动作，持续 N 个回合后恢复普通手持」 | dragEffect / npcAnim | `kind=item` | [hold-workout.md](hold-workout.md) | `DumbbellWorkoutFeature`、`holdWorkout`/`workoutAnimIndex`/`workoutPlayCount`/`keepWorldRotation` |
 | `lip-color` | dragEffect 含「拖拽到npc脸上可以涂口红」等嘴唇变色描述 | dragEffect | `kind=item` | [lip-color.md](lip-color.md) | `LipColorFeature`、`lipColor`、`DragItem.canDrink=0` |
@@ -45,6 +46,8 @@
 | `plate-stack` | `特殊_堆叠_盘子` | specialRule | `kind=item` | [plate-stack.md](plate-stack.md) | `collider` 叠放基准条、`Collider2DTool{N}`、`DragItem.stackMutexGroup=plate` |
 | `book` | 名称含「书」且 `kind=item` 且有同名贴图 | name | `kind=item` | [book.md](book.md) | `close`/`open`、`collider`/`size`、`BookFeature`、`triggerRange` 对调 |
 | `sitroom` | 可坐家具：凳/椅/长凳/坐墩/沙发/马桶 | name | `kind=furniture`，生成计划时填 `sitType` | [sitroom.md](sitroom.md) | `sitroom` + `SitRoomProfile`、`sitType` |
+| `clock` | 名称/说明含「挂钟」「时钟」「钟表」「座钟」「闹钟」等，或要求按当前时间显示指针 | name / notes | `kind=furniture`（物品钟表参考同结构） | [clock.md](clock.md) | `icon/hour`/`icon/minute`（轴心 pivot + 朝向补偿）、本房间 `RoomClockFeature`、侧栏预览固定 12 点 |
+| `bed-sleep` | PRD 含「切换睡眠-清醒状态」「被子也会发生状态变化」「被子掀开时拖 npc 到床上是清醒状态」「仅限正面床&非宠物类npc」等 | click / dragEffect / notes / name | `kind=furniture`（正面床，仅人形 NPC） | [bed-sleep.md](bed-sleep.md) | `sleeproom`/`sleeproom_N`、被子开合外观 + `btn1`、本房间 `SleepToggleFeature`、`statusIndex=2`（避开 `statuses[0]`） |
 | `placement-filter` | notes「只能收纳96-牙刷」「仅可放杂志和报纸」等接收方限定；容器需细长物收纳/保持竖直 | notes / 容器用途 | 无 | [placement-filter.md](placement-filter.md) | `PlacementTargetFilter`、`PlacementFilterFeature`、`LongItemPlacement`、`placementAllowedNames`/`placementExcludedNames`/`longItemContainer`/`keepLongItemVertical` |
 | `btn-flip` | `flip=Y` | flip | `kind=furniture` | [btn-flip.md](btn-flip.md) | `icon/btnFlip`（默认隐藏）、`ButtonScale`、`NightLight`、`DragFurniture.btnFlip` |
 | `smallbox-resource` | PRD 物品编号为非数字前缀资源名（`clothes_`/`cloth_`/`glass_`/`glasses_`/`hat_`/`outfit_` 等） | PRD 编号 | `kind=item` | [smallbox-resource.md](smallbox-resource.md) | `creationMode=smallBoxResource`、不建预制件、小箱 `pos` 同名空占位节点 |

@@ -14,7 +14,7 @@
 |---|---|
 | `LongItemFeature`（公共层 `Assets/Script/NewDecorate/Feature/LongItem/LongItemFeature.cs`，挂根节点） | `rotationAngle = -90`（按美术方向可改成 `90`）、`rotationTime = 0.25`、`floorBottom = -1010`、`defaultOrientation` 按美术方向：root **宽 > 高 = 横向美术** → `Horizontal(0)`；root **高 > 宽 = 纵向美术** → `Vertical(1)` |
 | `HandHoldInfoFeature`（公共层 `Assets/Script/NewDecorate/Feature/HandHold/HandHoldInfoFeature.cs`，挂根节点） | `enableRotation = true`，`localRotationZ`：横向美术填与 `rotationAngle` 同号的值（默认 `-90`），纵向美术填 `0`；需要左右镜像时再开 `enableScaleX` + `localLeftScaleX`/`localRightScaleX`（按原图方向填 `1`/`-1`）；`enablePosition`/`localPosition` 默认关闭 |
-| `UGUIDrag.triggerType` | `Range`，`triggerRange = (root 高, root 宽) × 0.00244`（对调，与书籍一致）；`triggerPos = null`；`dragOffset` 保持模板默认 `(0,60)` |
+| `UGUIDrag.triggerType` | `Range`，`triggerRange = (root 高, root 宽) × 0.00244`（对调，与书籍一致）；`triggerPos = null`；`dragOffset` 默认 `(0,60)` |
 | 行为 | `LongItemFeature` 在拖起时按 `defaultOrientation` 转到竖直方向（横向美术旋转 `rotationAngle`，纵向美术保持 0°）；松手落到普通位置/地面时旋转回水平（`GetHorizontalAngle`）；放进带 `LongItemPlacement.LongItemContainer` 的容器时保持竖直；物品自身 `Collider2DTool` 下挂有别的物品（被堆叠）时 `IsActiveLongItem()=false`，保持 0° 不旋转；带 `size` 约束的落点按旋转后的宽高（90° 时对调）校验宽度 |
 
 ## 判定与人工项

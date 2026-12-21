@@ -13,9 +13,9 @@
 
 | 项 | 要求 |
 |---|---|
-| 根节点 DragItem | `stackMutexGroup = "plate"`；`ColLayers` 需包含 `0,3,4`（模板 44_3 默认已有） |
+| 根节点 DragItem | `stackMutexGroup = "plate"`；`ColLayers` 需包含 `0,3,4`（从零构建物品基线默认即 `0,3,4`） |
 | 子节点 `collider` | 根节点直接子节点、名字固定 `collider`；Layer 取 `ColiiderLayer`（7）；`BoxCollider2D` 覆盖整个盘面（`size ≈ 0.984w × 0.973h`，`offset` 使中心与根节点重合）、`isTrigger=1` |
-| `collider` 的 RectTransform | 不是盘面，而是**叠放基准条**：宽 `w+1`、高 `10`、`y ≈ -0.105h`（参考 36_12 的 `261×10 @ y=-9`；45_90 的 `150×10` 为旧模板尺寸）。物品放到盘子上时底边对齐到该条带 `y - 5`，形成每层约 1/3 盘高的错位叠放 |
+| `collider` 的 RectTransform | 不是盘面，而是**叠放基准条**：宽 `w+1`、高 `10`、`y ≈ -0.105h`（参考 36_12 的 `261×10 @ y=-9`；45_90 的 `150×10` 为旧参考尺寸）。物品放到盘子上时底边对齐到该条带 `y - 5`，形成每层约 1/3 盘高的错位叠放 |
 | `Collider2DTool{N}`（挂 `collider`） | `colLayer = "3"`、`isAdsorption = 1`、`isContainer = 0`、`checkWidth = 1`、`widthLimit = -1`（或按盘口宽）、`heightLimit = -1`、`isPutIn = 0`、`stackMutexGroup = "plate"`、`canHoldItemCount = -1`、`NumLimit = 0` |
 | 堆叠互斥 | 由公共层 `DragItem.CanStackOnColliderByMutexGroup` 处理：`Collider2DTool.stackMutexGroup` 与物品 `DragItem.stackMutexGroup` 同为 `plate` 时，同一盘面只允许放一个同组盘子；盘子放上后成为该盘子 `collider` 的子节点，可再在顶盘 `collider` 上继续叠；普通物品（`stackMutexGroup` 为空）可放在空盘面上，但盘面上已有盘子时会被互斥拒绝 |
 

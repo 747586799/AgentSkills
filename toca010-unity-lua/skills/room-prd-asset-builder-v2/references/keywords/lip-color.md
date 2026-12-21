@@ -16,7 +16,7 @@
 
 ## 生成器自动部分（`EnsureLipstick`）
 
-读 plan 的 `lipColor`，非空时挂本房间 `LipColorFeature` 并写入唇色，同时清掉模板继承的 `DragItem.canDrink`。**`LipColorFeature.cs` 源码不会自动创建**：缺文件时生成器只告警并跳过挂载，需要从 Level44 复制并改成本房间命名空间；嘴唇变色逻辑全部在 Feature 内，不要写进 `DragItem{N}`。
+读 plan 的 `lipColor`，非空时挂本房间 `LipColorFeature` 并写入唇色，同时清掉 `DragItem.canDrink`。**`LipColorFeature.cs` 源码不会自动创建**：缺文件时生成器只告警并跳过挂载，需要从 Level44 复制并改成本房间命名空间；嘴唇变色逻辑全部在 Feature 内，不要写进 `DragItem{N}`。
 
 | 项 | 要求 |
 |---|---|

@@ -17,7 +17,7 @@ description: 按房间 PRD 分层装配家具与物品资产：按类型取基�
 - 视为「明确要求」：出现“生成 / 创建 / 新建 / 修改 / 删掉 / 重新生成 / 补 collider / 配置 XX 字段”等动词，或直接点名编号范围（如“生成 id 1-10 的物品”）。
 - 不视为明确要求：只是给 PRD、只说“看看 / 核对 / 检查 / 差哪些 / 规划一下”。
 - **补结构也算修改预制件**：只读模式下即使发现 PRD 要求而预制件缺少 `sitroom`、`collider`、`btn1`、`btnOpen`/`btnClose`+`CabinetFeature`、Feature 等结构，也只能写进待补清单，不得直接加节点/组件、改 Layer、尺寸或字段值。要动预制件必须用户明确点名。
-- 写操作只做被点名的范围内对象；范围外的一律不动（不顺手改模板、不批量重打 AB、不清理“多余”文件）。
+- 写操作只做被点名的范围内对象；范围外的一律不动（不顺手改其他预制件、不批量重打 AB、不清理“多余”文件）。
 - **目标预制件已存在时一律跳过生成**：不删除、不覆盖、不改名、不改字段。只有用户明确说“重新生成 / 覆盖 / 删除重建”时才允许替换，并且先列出受影响文件清单再执行。
 
 ## 前置信息
@@ -48,13 +48,14 @@ python3 .trae/skills/room-prd-asset-builder-v2/scripts/plan_assets.py \
 - 物品：`kind=item` → [references/base/item-base.md](references/base/item-base.md)
   - 基础结构：根节点组件（Image/Rigidbody2D/BoxCollider2D/UGUIDrag/DragItem{N}）、root=icon=美术尺寸。
   - 基础参数：`isFixed=false`、`canHand`、`pickSound`/`dropSound`、`direct`（默认 0）、`artName`（复用美术时）、`triggerType` 先按默认 `Point` 记录（阶段 5 再按最终组件重算）。
-  - `creationMode=smallBoxResource` 的行不建预制件、不选模板，按 [references/keywords/smallbox-resource.md](references/keywords/smallbox-resource.md) 处理。
+  - `creationMode=smallBoxResource` 的行不建预制件、不走生成器，按 [references/keywords/smallbox-resource.md](references/keywords/smallbox-resource.md) 处理。
 - 家具：`kind=furniture` → [references/base/furniture-base.md](references/base/furniture-base.md)
   - 基础结构：根节点组件（Image/UGUIDrag/DragFurniture{N}）、`outline`/`icon`、Floor/Wall/Top/Carpet 几何、家具 `UGUIDrag` 固定字段、`raycastTarget=true`。
   - 基础参数：`type`、`isFixed`、`canHand`、`pickSound`/`dropSound`、`placement`。
   - collider 通用判定（`isContainer`/`isAdsorption`、`通用_堆叠`/`通用_收纳` 行为）见家具基线，具体关键词装配在阶段 3 的 `storage-stack` 卡。
+- **碰撞体 Layer 统一硬规则**：所有挂 `Collider2DTool` / `Collider2DTool{N}` 的节点（`collider`、`collider_1..N`、`storage/collider` 等，无论容器还是吸附台面）Layer 必须为 `7`（`ColiiderLayer`）；根节点、`icon`、`close`、`open` 等 UI 节点保持 Layer `5`。Layer `5` 会被物品 `UGUIDrag.rayCastMask=33`（Layer 0+5）命中，导致落位走 `OnDropColliderAction` 旧逻辑（如拖出后松手仍在原 collider 内时跳过归位/旋转/重新堆叠）并产生显示错误；Layer `7` 与 `DragLayer`(6) 碰撞，原生触发与预测吸附均正常。不挂 `Collider2DTool` 的专用交互区按各自规则保留 Layer `5`（`sitroom`/`sleeproom`/`petsleeproom`/`trashroom`/`toiletroom`、`drink`/`receiveWater`/`foodCollider`、`hookup` 挂点等）。
 
-模板选择与生成器工作流见 [references/base/generator.md](references/base/generator.md)；**生成/入箱等写操作只在用户明确要求时执行**。
+生成器按 `kind`/`type` 从零构建基线与工作流见 [references/base/generator.md](references/base/generator.md)（不再克隆房间现有模板）；**生成/入箱等写操作只在用户明确要求时执行**。
 
 ## 阶段 2：从 PRD 提取功能关键词
 
@@ -68,7 +69,7 @@ python3 .trae/skills/room-prd-asset-builder-v2/scripts/plan_assets.py \
 | `dragEffect` | 拖拽时触发粒子、拖到npc手上自动打开、拖到npc脸上涂口红、拖动到模特手持后触发动作等 |
 | `npcAnim` | 手持动作等交互描述 |
 | `notes`（读取 `/tmp/prd<房间>.json` 的 PRD「程序Notes」原文） | 灯光描述（常规光/弱光/强光 + 数值）、只能收纳XX/仅可放XX 等限定 |
-| `name` | 含「书」、可坐家具（凳/椅/沙发/长凳/坐墩/马桶）、【开箱前打开】/【开箱后默认打开】等 |
+| `name` | 含「书」、梳子类（含「梳」）、可坐家具（凳/椅/沙发/长凳/坐墩/马桶）、【开箱前打开】/【开箱后默认打开】等 |
 | `flip` | 装修模式下能否翻转=Y |
 | `particle1..3` | 参数来源，仅当对应动作关键词命中时才提取 `ITEM_xxx` |
 | PRD 编号 / `artNote` | 非数字前缀资源名 → `smallBoxResource`；`artNote=复用` → `artName` |

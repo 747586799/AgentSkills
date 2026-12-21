@@ -4,7 +4,7 @@
 - 触发来源：`name`（道具名称含「书」）+ `kind=item` + 有同名贴图
 - 产物摘要：`close`/`open`、`collider`/`size`、`BookFeature`、`triggerRange` 按 `(高, 宽)` 对调
 - 参考实现：`Assets/Level35/Item/35_3108.prefab`（`178×63`、竖放，`UGUIDrag.UILossyScale = 0.00244`）。
-- 需求语义：书籍是「可平放、可竖放、手持可展开、可互相堆叠」的特殊物品，结构不能直接用普通物品模板。
+- 需求语义：书籍是「可平放、可竖放、手持可展开、可互相堆叠」的特殊物品，不能直接用普通物品基线结构，需按本卡重建。
 
 ## 生成器自动部分（`EnsureBook`）
 
@@ -17,7 +17,7 @@
 | `icon` | 与 root 同尺寸，`Image.alpha=0`（透明占位，合上的封面画在 `close` 上） |
 | `close` | 与 root 同尺寸，合上封面图，默认激活 |
 | `open` | `172×205`、`y=71.1`（手持展开页），默认隐藏；`BookFeature` 在 `HandL/HandR` 下自动切换 `open`/`close`，右手会按 `scale.x=-1` 镜像 |
-| `collider` | `RectTransform 160×7.2`、`y=15.3`；`BoxCollider2D 192×67.85`；挂 `Collider2DTool{N}`（`colLayer=4`、`isContainer=1`）——书之间靠它互相收纳堆叠 |
+| `collider` | `RectTransform 160×7.2`、`y=15.3`；`BoxCollider2D 192×67.85`；**Layer `7`（`ColiiderLayer`）**；挂 `Collider2DTool{N}`（`colLayer=4`、`isContainer=1`）——书之间靠它互相收纳堆叠 |
 | `size` | `180×0`（只限宽，开口宽度略大于书宽） |
 | `DragItem{N}` | `ColLayers = 0,3,4`、`canHand=1`、`pickSound=item_pick_paper_`、`dropSound=item_drop_paper_` |
 | `UGUIDrag` | `rayCastMask=33`、`triggerType=Range`、`sendHoverEvent=1`、`dragOffset=(0,60)`、`isDragOriginPoint=1` |
@@ -46,7 +46,7 @@
 ## 验收点
 
 - [ ] `matchedRules` 含 `book`；根节点有 `BookFeature`（`rotationAngle=90`/`openable=1`），子节点 `close`/`open`/`collider`/`size` 完整。
-- [ ] `collider` 挂 `Collider2DTool{N}`（`colLayer=4`、`isContainer=1`），`DragItem` `ColLayers=0,3,4`。
+- [ ] `collider` 挂 `Collider2DTool{N}`（`colLayer=4`、`isContainer=1`），节点 Layer 为 `7`（`ColiiderLayer`），`DragItem` `ColLayers=0,3,4`。
 - [ ] `UGUIDrag.triggerType=Range`，`triggerRange` 按 `(书高, 书宽)×0.00244` 对调填写（不是宽高正常顺序）。
 - [ ] `open` 默认隐藏、`close` 默认激活；根/`icon` 透明占位正确。
 - [ ] 缺贴图告警已处理或列入待补清单。

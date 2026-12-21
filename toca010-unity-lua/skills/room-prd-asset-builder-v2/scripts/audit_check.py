@@ -25,10 +25,10 @@ LEVEL_REF = re.compile(r'Level\s*(\d+)')
 
 KNOWN_RULES = {
     'storage-stack', 'drink', 'food', 'unwrap', 'click-spawn', 'screen-cycle',
-    'click-toggle-effect', 'cabinet-open-close', 'lamp', 'drag-effect', 'hand-open',
+    'click-toggle-effect', 'cabinet-open-close', 'lamp', 'drag-effect', 'comb', 'hand-open',
     'hold-workout', 'lip-color', 'hair-dye', 'audio', 'long-item', 'drag-visual',
     'trash-toilet', 'plate-stack', 'book', 'sitroom', 'placement-filter', 'btn-flip',
-    'smallbox-resource',
+    'smallbox-resource', 'clock', 'bed-sleep',
     # 基础字段索引行（不要求必须写进 matchedRules，但允许出现）
     'base-direct', 'base-art-reuse',
 }
@@ -44,11 +44,14 @@ FEATURE_FILES = {
     'unwrap': ['UnwrapFeature.cs'],
     'click-spawn': ['ClickSpawnFeature.cs'],
     'drag-effect': ['DragEffectFeature.cs'],
+    'comb': ['CombFeature.cs', 'DragEffectFeature.cs'],
     'audio': ['AudioItemFeature.cs'],
     'cabinet-open-close': ['FrameOpenCloseFeature.cs', 'CabinetFeature.cs'],
     'lamp': ['LightFeature.cs'],
     'placement-filter': ['PlacementFilterFeature.cs', 'PlacementTargetFilter.cs'],
     'drag-visual': ['DragVisualFeature.cs'],
+    'clock': ['RoomClockFeature.cs'],
+    'bed-sleep': ['SleepToggleFeature.cs'],
 }
 
 
@@ -88,6 +91,8 @@ def detect_rules(row):
             detected.add('lamp')
     if '触发粒子' in drag:
         detected.add('drag-effect')
+    if kind == 'item' and '梳' in name:
+        detected.add('comb')
     if '自动打开' in drag:
         detected.add('hand-open')
     if any(tok in drag for tok in ('涂口红', '嘴唇变色')):
@@ -110,6 +115,12 @@ def detect_rules(row):
         detected.add('book')
     if kind == 'furniture' and any(tok in name for tok in ('凳', '椅', '沙发', '长凳', '坐墩', '马桶')):
         detected.add('sitroom')
+    if '钟' in name or any(tok in (click + ' ' + drag + ' ' + npc) for tok in ('当前时间', '实时时间')):
+        detected.add('clock')
+    if kind == 'furniture' and '床' in name and any(
+            tok in (click + ' ' + drag + ' ' + npc + ' ' + common + ' ' + special)
+            for tok in ('睡眠', '清醒', '被子', '掀开')):
+        detected.add('bed-sleep')
     if kind == 'furniture' and row.get('flip'):
         detected.add('btn-flip')
     if row.get('creationMode') == 'smallBoxResource':
@@ -191,6 +202,11 @@ def check_row(row, room, assets, findings):
             pass
     if 'drag-effect' in matched_set:
         need(bool(row.get('dragParticle')), '命中 drag-effect 但 dragParticle 为空')
+    if 'comb' in matched_set:
+        need(kind == 'item', 'comb 仅适用于物品', 'WARN')
+        need(bool(row.get('comb')), '命中 comb 但 comb 不为 true')
+        if not row.get('dragParticle'):
+            add(findings, 'WARN', row, '梳子类物品未填 dragParticle，生成器将默认使用 ITEM_Comb')
     if 'hand-open' in matched_set:
         need(bool(row.get('handOpen')), '命中 hand-open 但 handOpen 不为 true')
     if 'hold-workout' in matched_set:
@@ -229,7 +245,7 @@ def check_row(row, room, assets, findings):
         need(row.get('creationMode') == 'smallBoxResource', '命中 smallbox-resource 但 creationMode 不是 smallBoxResource')
     if 'drink' in matched_set or '通用_喝' in common:
         if row.get('drink') and not row.get('drinkKind'):
-            add(findings, 'WARN', row, '可饮用物品 drinkKind 未填写（建议显式填 cup/bottle/infinite）')
+            add(findings, 'WARN', row, '可饮用物品 drinkKind 未填写（生成器会告警并按 cup 构建；建议显式填 cup/bottle/infinite）')
         if '特殊_液体混合' in special:
             need(row.get('drinkKind') == 'cup', '特殊_液体混合 必须填 drinkKind=cup')
         if row.get('drinkKind') and row.get('drinkKind') not in ('cup', 'bottle', 'infinite'):

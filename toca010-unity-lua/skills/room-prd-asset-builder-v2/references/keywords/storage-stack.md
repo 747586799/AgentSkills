@@ -14,16 +14,17 @@
   - 抽屉/柜门（`EnsureCabinetOpenClose` 生成的 `storage/collider`）固定 `isContainer=1` + `isPutIn=1`；同件家具里，柜内的收纳格勾 1，柜门外的可摆放面勾 0。
   - 勾 1 后物品父节点会变成该 collider，`CabinetFeature` 收起 `storage` 时物品才会跟着一起缩放/隐藏；勾 0 的台面与此无关。
 - 含 `通用_堆叠` 或需要承托物品 → **必须建 collider**，`colLayer` 固定 `4`。
+- 所有挂 `Collider2DTool{N}` 的节点（`collider`/`collider_1..N`）Layer 固定 `7`（`ColiiderLayer`），不得用 Layer `5`；根/图标等 UI 节点保持 Layer `5`。Layer `5` 会被物品 `UGUIDrag.rayCastMask=33` 命中，导致拖出后松手仍在原 collider 内时走 `OnDropColliderAction` 旧逻辑、跳过归位/旋转/重新堆叠。
 - collider 的**个数/位置**由美术说明决定（层数、格位、样式、出货口、开口尺寸），生成器只按 `stack` 建一个默认 `collider_1`（=root 尺寸、`isAdsorption=1`，`isContainer` 按是否含 `通用_收纳` 取 1/0），其余人工补。
 - `size` 子节点挂在 collider 下且可选：宽=开口宽度（通常略大于 collider 宽），高 `0` 表示只限宽，`100`/`248.45` 表示层板层高/柜内深度；不加视为不限宽；容器（勾 1）的宽度直接决定物品能被夹住的范围，必须配准。
-- 模板带来的 `collider_1..N` 一律不继承。
+- 从零构建基线默认不带 `collider_1..N`。
 
 ## 生成器自动部分（`ApplyFurnitureStructure`）
 
-- 先删掉模板带来的所有 `collider_*`（家具同时删掉名字含 `hookup` 的挂点）。
+- 防御性清理所有已有 `collider_*`（家具同时删掉名字含 `hookup` 的挂点）。
 - `commonRule` 含 `通用_堆叠` 时建一个默认 `collider_1`：`RectTransform` + `BoxCollider2D` 尺寸 = 根节点、Layer `7`、`Collider2DTool{房间}` 的 `colLayer=4`、`isAdsorption=1`；按时含 `通用_收纳` 自动把 `isContainer` 设为 `1`，否则 `0`。
-- **物品**仅含 `通用_收纳_敞口/封口` 而不堆叠时，建一个默认 `collider` 容器：同上尺寸占位，`colLayer=4`、`isContainer=1`、`isAdsorption=0`。
-- 它不含 `size` 子节点、也不按美术分层；模板残留的 `collider_*` / `hookup` 会删除。
+- **物品**仅含 `通用_收纳_敞口/封口` 而不堆叠时，建一个默认 `collider` 容器：同上尺寸占位，Layer `7`、`colLayer=4`、`isContainer=1`、`isAdsorption=0`。
+- 它不含 `size` 子节点、也不按美术分层；旧 `collider_*` / `hookup` 会被清理。
 
 ## 仍需人工
 
@@ -39,6 +40,6 @@
 
 ## 验收点（写入 `matchedRules` 后可核对）
 
-- [ ] `通用_收纳` 命中时，生成的容器 `collider`（或 `collider_1`）`isContainer=1`；仅 `通用_堆叠` 时为 `0` 且 `isAdsorption=1`、`colLayer=4`。
-- [ ] 模板继承的旧 `collider_*` / `hookup` 已清理（生成器自动）。
+- [ ] `通用_收纳` 命中时，生成的容器 `collider`（或 `collider_1`）`isContainer=1`；仅 `通用_堆叠` 时为 `0` 且 `isAdsorption=1`、`colLayer=4`；节点 Layer 均为 `7`（`ColiiderLayer`）。
+- [ ] 无旧 `collider_*` / `hookup` 残留（从零基线/清理逻辑自动）。
 - [ ] 有 `size` 子节点的容器已核对开口宽度；需要多 collider 的家具已人工补位。

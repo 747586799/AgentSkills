@@ -22,8 +22,8 @@
 | `Wall` / `Carpet` | root 与 icon 均为美术尺寸，icon 居中 `(0,0)` |
 
 - `triggerRange`：家具与物品都由生成器按 `ApplyArt` 之后的 root 尺寸 × `UGUIDrag.UILossyScale` 重算（家具还写 `triggerPos`/`rayCastMask=ColiiderLayer(7)`/`sendHoverEvent`）；基层 Floor 家具的悬停判定就是那条底部薄带，与 `35_1032` 等一致。
-- 家具 `icon` 与根节点的 `Image.raycastTarget` 必须为 `true`（Floor 薄条家具同样如此）：icon 是家具的拖拽与点击命中主体，关掉会导致家具无法拖动、点击交互失灵。家具内部物品的选中由子节点层级与 `btn1` 等独立按钮保证。生成器在有贴图时会把这些字段写成 `true`，没有贴图时沿用模板，需人工确认。
-- `icon`/`outline` 不需要人工补齐：有同名贴图时 `ApplyArt` 会连同根节点几何一起自动写入（按 `Floor`/`Top`/`Wall`/`Carpet` 规则改 root、icon、outline 的尺寸、位置和图像）；只有「模板里本来没有该节点」或「没有 `{编号}.png`」时才要人工处理。生成器只更新已存在的 `icon`/`outline`，不会创建缺失的节点。
+- 家具 `icon` 与根节点的 `Image.raycastTarget` 必须为 `true`（Floor 薄条家具同样如此）：icon 是家具的拖拽与点击命中主体，关掉会导致家具无法拖动、点击交互失灵。家具内部物品的选中由子节点层级与 `btn1` 等独立按钮保证。从零构建基线与生成器均会写入 `raycastTarget=true`；缺贴图时为空壳默认值，需人工确认。
+- `icon`/`outline` 由从零构建基线自动创建，不需要人工补齐：有同名贴图时 `ApplyArt` 会连同根节点几何一起自动写入（按 `Floor`/`Top`/`Wall`/`Carpet` 规则改 root、icon、outline 的尺寸、位置和图像）；只有缺少 `{编号}.png` 时才要人工补美术。
 
 ## 3. 家具 `UGUIDrag` 固定字段
 
@@ -42,8 +42,8 @@
 - 含 `通用_堆叠` 或需要承托物品 → **必须建 collider**，`colLayer` 固定 `4`。
 - collider 的**个数/位置**由美术说明决定（层数、格位、样式、出货口、开口尺寸），生成器只按 `stack` 建一个默认 `collider_1`（=root 尺寸、`isAdsorption=1`，`isContainer` 按是否含 `通用_收纳` 取 1/0），其余人工补。
 - `size` 子节点挂在 collider 下且可选：宽=开口宽度（通常略大于 collider 宽），高 `0` 表示只限宽，`100`/`248.45` 表示层板层高/柜内深度；不加视为不限宽；容器（勾 1）的宽度直接决定物品能被夹住的范围，必须配准。
-- 模板带来的 `collider_1..N` 一律不继承。
-- 生成器自动部分：`ApplyFurnitureStructure` 会先删掉模板带来的所有 `collider_*`（家具同时删掉名字含 `hookup` 的挂点）；「程序_通用规则」含 `通用_堆叠` 时建一个 `collider_1`（`RectTransform + BoxCollider2D` 尺寸 = 根节点、Layer `7`、`Collider2DTool{房间}` 的 `colLayer=4`、`isAdsorption=1`），并按时含 `通用_收纳` 自动把 `isContainer` 设为 `1`（否则 `0`）；**物品**仅含 `通用_收纳_敞口/封口` 而不堆叠时建一个 `collider` 容器（同上尺寸占位，`colLayer=4`、`isContainer=1`、`isAdsorption=0`）。它不含 `size` 子节点、也不按美术分层，所以仍需人工：collider 的位置/尺寸按美术台面、层板/格位或桶口再补 `collider_2..N`、按开口补 `size` 子节点、**逐个复核 `isContainer` 是否与「收纳格 / 摆放面」的实际用途一致**。
+- 从零构建基线默认不带 `collider_1..N`。
+- 生成器自动部分：`ApplyFurnitureStructure` 会先防御性清理所有已有 `collider_*`（家具同时删掉名字含 `hookup` 的挂点）；「程序_通用规则」含 `通用_堆叠` 时建一个 `collider_1`（`RectTransform + BoxCollider2D` 尺寸 = 根节点、Layer `7`、`Collider2DTool{房间}` 的 `colLayer=4`、`isAdsorption=1`），并按时含 `通用_收纳` 自动把 `isContainer` 设为 `1`（否则 `0`）；**物品**仅含 `通用_收纳_敞口/封口` 而不堆叠时建一个 `collider` 容器（同上尺寸占位，`colLayer=4`、`isContainer=1`、`isAdsorption=0`）。它不含 `size` 子节点、也不按美术分层，所以仍需人工：collider 的位置/尺寸按美术台面、层板/格位或桶口再补 `collider_2..N`、按开口补 `size` 子节点、**逐个复核 `isContainer` 是否与「收纳格 / 摆放面」的实际用途一致**。
 
 ## 5. 家具基础参数（阶段 1 先填）
 

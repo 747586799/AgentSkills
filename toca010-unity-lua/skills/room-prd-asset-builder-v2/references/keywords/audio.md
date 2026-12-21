@@ -19,7 +19,7 @@
 |---|---|
 | Feature | `Assets/Level{N}/Script/Features/AudioItemFeature.cs`（`Level{N}.Features`），实现 `IClickEventCSCallHandler`、`IClickEventLoadStatusHandler`、`IDragItemBeforeBeginDragHandler`、`IDragItemPutInRoomHandler`；逻辑收在组件内，不要硬编码进 `DragItem{N}` |
 | 根节点 | `RectTransform + CanvasRenderer + Image(透明、raycast) + Rigidbody2D + BoxCollider2D + UGUIDrag + DragItem{N} + PlacementFilterFeature + AudioItemFeature`；`AudioItemFeature` 挂根节点（生成器设置根 `Image.raycastTarget=true`、alpha 0，`icon` 关闭 raycast） |
-| `outline` | `Image + MyOutline`、`outline.mat`、贴图 `{编号}.png`、默认 `active=false`（与 `35_2050` 一致）；模板缺失时 `EnsureAudio` 自动新建于首位 |
+| `outline` | `Image + MyOutline`、`outline.mat`、贴图 `{编号}.png`、默认 `active=false`（与 `35_2050` 一致）；从零基线已创建，`EnsureAudio` 仍会防御性补建于首位 |
 | `icon` | `{编号}.png`（`raycastTarget=false`），尺寸与根一致（44_6 为 `330×304`） |
 | `btn1` | 覆盖整个 icon 的透明 `Image + Button + ClickButton(index=预制件名)`，挂在根节点下且位于粒子之后，作为点击/切换入口；由 `EnsureToggleButton` 创建/复用 |
 | `music` | `RectTransform`（参考 `143.458×76.953`，居中 `0,0`；缺失时生成器按图标比例 `0.4347w × 0.2531h` 建占位），下挂 3 个 `Assets/MainApp/Effect/ParticlePrefab/UIPrefabs/ITEM_Music01/02/03.prefab` 实例（优先 UIParticle 公共版本），默认 `active=false`；粒子位置/缩放按美术微调 |
@@ -30,8 +30,8 @@
 
 ## 生成器自动处理明细
 
-- `plan_assets.py` 自动识别 `audio`；从 `particle1/particle2/particle3` 提取 `ITEM_xxx` 填入 `audioParticles`（全缺时默认 `ITEM_Music01/02/03`），并按数量生成 `audioSounds = room{房间}_1..N`；模板选择优先同房间已有音响模板（保留已调好的 `music`/指示灯位置），无音响模板时回退普通物品外壳并提示补 `AudioItemFeature.cs` 副本。
-- `EnsureAudio` 幂等补建：缺 `outline` 建 `Image + MyOutline + outline.mat`（默认隐藏）；`music` 下按 `audioParticles` 实例化公共 UIParticle 粒子（默认隐藏，`m_TransformParent` 指向 `music`）；建 `trackIndicators/track1..N` 指示灯；复用已有 `btn1` 或通过 `EnsureToggleButton` 新建；挂本房间 `AudioItemFeature` 并回填 `cycleButton`/`switchSound`/`tracks`（sound/effect/light）；写 `DragItem` 的 `isLikeFurniture`/`ColLayers`/`canHand`/`canDrink`/木质拿放音效与 `data.status.statuses=["1"]`。
+- `plan_assets.py` 自动识别 `audio`；从 `particle1/particle2/particle3` 提取 `ITEM_xxx` 填入 `audioParticles`（全缺时默认 `ITEM_Music01/02/03`），并按数量生成 `audioSounds = room{房间}_1..N`。生成器不再挑选/克隆模板，直接从零基线补 `btn1`/`music`/指示灯/`AudioItemFeature`。
+- `EnsureAudio` 幂等补建：缺 `outline` 则补建 `Image + MyOutline + outline.mat`（默认隐藏）；`music` 下按 `audioParticles` 实例化公共 UIParticle 粒子（默认隐藏，`m_TransformParent` 指向 `music`）；建 `trackIndicators/track1..N` 指示灯；复用已有 `btn1` 或通过 `EnsureToggleButton` 新建；挂本房间 `AudioItemFeature` 并回填 `cycleButton`/`switchSound`/`tracks`（sound/effect/light）；写 `DragItem` 的 `isLikeFurniture`/`ColLayers`/`canHand`/`canDrink`/木质拿放音效与 `data.status.statuses=["1"]`。
 - `itemdata.json` 初始摆放不在生成器范围内，仍需按下方规则人工写入；`AudioItemFeature.cs` 需从参考房间复制并改命名空间；BGM 实际音轨名与指示灯/粒子坐标以音频与美术确认为准。
 
 ## 开箱前默认摆放（`itemdata.json`）

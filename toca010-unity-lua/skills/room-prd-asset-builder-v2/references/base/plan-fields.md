@@ -11,9 +11,8 @@
 | `placement` | `roomData`（写 furnituredata）/`bigBox`/`smallBox`/`spawnOnly` | 脚本已给 |
 | `type` | `Floor/Wall/Top/Carpet`，来自「放置位置」 | 脚本已给 |
 | `isFixed` | 「道具属性=固定家具」 | 脚本已给 |
-| `creationMode` | `prefab`（默认，克隆模板生成本房间预制件）/ `smallBoxResource`（PRD 编号为非数字前缀的资源名，如 `clothes_`、`cloth_`、`glasses_`、`hat_`、`outfit_` 等：不建预制件、不选模板，后续只在小箱 `pos` 添加同名空占位节点，运行时由 `yifu` 模板生成 `DragCloth`） | 脚本已给；详见 `keywords/smallbox-resource.md` |
+| `creationMode` | `prefab`（默认，按类型规范从零构建本房间预制件）/ `smallBoxResource`（PRD 编号为非数字前缀的资源名，如 `clothes_`、`cloth_`、`glasses_`、`hat_`、`outfit_` 等：不建预制件、不走生成器，后续只在小箱 `pos` 添加同名空占位节点，运行时由 `yifu` 模板生成 `DragCloth`） | 脚本已给；详见 `keywords/smallbox-resource.md` |
 | `prefabName` | `{房间}_{编号}`；`creationMode=smallBoxResource` 为 PRD 原始资源名（`glass_` 归一为 `glasses_`） | 脚本已给 |
-| `template` | 同房间同类、优先同放置位置的现有预制件 | 脚本已给；选模板规则见 `references/base/generator.md` |
 | `canHand` | PRD 可手持 | 脚本已给 |
 | `pickSound` / `dropSound` | 按 PRD 音效列后缀映射 | 脚本已给 |
 | `folder` / `expectedCount` / `exists` / `prefabs` / `box` / `issues` | 路径、数量、已有变体、入箱体检、问题清单 | 脚本已给 |
@@ -33,8 +32,9 @@
 | `lighting` | 对应 `isLighting`：**由模型在计划阶段按 PRD 判断填写**（脚本不做文本关键词识别）：仅当该行为固定家具且 PRD 名称/单击交互效果/程序Notes 明确写「初始打开」「【开箱前打开】」「默认打开/默认开启」等初始点亮描述时才填 `true`，其余一律 `false` | `keywords/lamp.md` |
 | `initiallyLitAfterUnbox` | 仅当该行为大箱内家具且 PRD 名称/说明明确标注【开箱后默认打开】时填 `true`，其余 `false`；写入大箱 `FurnitureBoxFeature.initiallyLitFurnitureIds` | `keywords/lamp.md` |
 | `lightOnParticle` / `lightOffParticle` | 灯具燃烧/熄灭粒子名（`ITEM_xxx`），读 `particle1`/`particle2` | `keywords/lamp.md` |
-| `drink` / `drinkKind` / `drinkType` / `drinkColor` | 可饮用物品开关与分类/液体类型/倒出颜色；`drinkKind`: `cup`/`bottle`/`infinite`/空串；`drinkType`: `normal`/`hot`/`soda`/空串；`drinkColor`: `#RRGGBB`/空串 | `keywords/drink.md` |
-| `dragParticle` / `dragParticleSound` | 拖拽粒子资源名与循环音效名 | `keywords/drag-effect.md`、`keywords/hair-dye.md` |
+| `drink` / `drinkKind` / `drinkType` / `drinkColor` | 可饮用物品开关与分类/液体类型/倒出颜色；`drinkKind`: `cup`/`bottle`/`infinite`（为空/非法时生成器告警并按 `cup` 构建）；`drinkType`: `normal`/`hot`/`soda`/空串；`drinkColor`: `#RRGGBB`/空串 | `keywords/drink.md` |
+| `dragParticle` / `dragParticleSound` | 拖拽粒子资源名与循环音效名 | `keywords/drag-effect.md`、`keywords/hair-dye.md`、`keywords/comb.md` |
+| `comb` | 梳子类物品（名称含「梳」）：模型置 `true`，生成器补 `DragEffectFeature` + `ITEM_Comb` 粒子与本房间 `CombFeature`，拖拽接触头发/宠物区域时切换粒子颜色 | `keywords/comb.md` |
 | `hairDyeColor` | `通用_染发` 染发色 `#RRGGBB` | `keywords/hair-dye.md` |
 | `lipColor` | 涂口红唇色 `#RRGGBB` | `keywords/lip-color.md` |
 | `handOpen` | 拖到 NPC 手上自动打开 | `keywords/hand-open.md` |
