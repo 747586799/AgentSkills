@@ -44,7 +44,7 @@ python3 scripts/plan_assets.py \
 9. 防御性清理已有 `collider_*`（家具连 `hookup` 挂点也删）、`通用_堆叠` 时建默认 `collider_1`（含 `通用_收纳` 时 `isContainer=1`；物品同样适用）、物品仅含 `通用_收纳_敞口/封口` 不堆叠时建默认 `collider` 容器（`isContainer=1`）。
 10. 灯具补 `LightFeature`+`btn1`/`open`（家具与手持物品均可从零补齐；物品灯具还会按 `{编号}_k.png` 更新亮灯图/火焰层，并按 `lightOnParticle`/`lightOffParticle` 挂燃烧/熄灭粒子）。
 11. `flip=Y` 补 `btnFlip`（默认 `active=false`；`flip=N` 清理已有 `btnFlip`）。
-12. 可坐家具补 `sitroom`、`特殊_垃圾桶/马桶` 补 `trashroom`/`toiletroom`。
+12. 可坐家具补 `sitroom`、`特殊_垃圾桶/马桶` 补 `trashroom`/`toiletroom`；`clock=true` 补 `icon/hour`/`icon/minute` 并挂本房间 `RoomClockFeature`；`bedSleepers>0` 补 `sleeproom*`/`petsleeproom`、被子外观 `icon_1`/`icon_2`、`openBtn` 并挂本房间 `SleepToggleFeature`（见 `keywords/clock.md`、`keywords/bed-sleep.md`）。
 13. 名称含「书」的物品重建书籍结构（`close`/`open` + `collider`/`size` + `BookFeature`，`triggerRange` 自动按高×宽）。
 14. `通用_旋转角度03_细长类` 的物品补 `LongItemFeature` + `HandHoldInfoFeature`（按 root 宽高判断横/纵向美术并回填角度）。
 15. `特殊_堆叠_盘子` 的物品补 `collider` 叠放区与 `stackMutexGroup=plate`。

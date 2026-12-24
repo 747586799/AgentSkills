@@ -26,7 +26,7 @@
 | `additive` | 空 `RectTransform`，锚点底边 `(0.5,0)`、`pivot=(0.5,0)`、`sizeDelta=(0,0)`、`anchoredPosition=(0,0)`；堆叠上去的食物会挂在这里，按底层食物 `topFoodPositionRate` 决定高度 |
 | `foodCollider` | 子节点，`BoxCollider2D`：`size=(w,h)`、`offset=(0,0)`、`isTrigger=1`、Layer 5；用于食物之间合成/堆叠命中，运行时 `RefreshFoodRootRectSize` 会按当前状态节点刷新尺寸与 offset |
 | `triggerPos` 与 `UGUIDrag` | 子节点 `triggerPos`（1×1 @ (0,0)）；`triggerType=Range`、`triggerRange=(根宽,根高)×0.00244`、`triggerPos` 指向该节点、`dragOffset=(0,50)`（由「物品 triggerType 规则」自动生成） |
-| `FoodComponent` | `canEat = 含通用_吃`、`canStack = 含通用_食物堆叠`、`isSameForm=true`、`topFoodPositionRate=0.5`、`stackAngle=0`、`customCombineArea=false`、`customEvent=false`、`rawId/cookedId=预制件名`、`rawPieceId/cookedPieceId/packId=""`；`通用_拆袋` 行参考 35_2031：`isSameForm=false`、`customEvent=true`、`packId=预制件名`、`rawId/cookedId=clickUnwrapItemId 对应预制件名`（如 44_71~74 填 `44_127`）；`primaryColor`/`secondColor`/`packPrimaryColor`/`packSecondColor` 用于堆叠烟雾与食用粒子，**默认白色，需按食物贴图人工配色**（如 44_168 甜甜圈：主色棕 `#874221`、副色蓝 `#A9C2E7`） |
+| `FoodComponent` | `canEat = 含通用_吃`、`canStack = 含通用_食物堆叠`、`isSameForm=true`、`topFoodPositionRate=0.5`、`stackAngle=0`、`customCombineArea=false`、`customEvent=false`、`rawId/cookedId=预制件名`、`rawPieceId/cookedPieceId/packId=""`；`通用_拆袋` 行参考 35_2031：`isSameForm=false`、`customEvent=true`、`packId=预制件名`、`rawId/cookedId=clickUnwrapItemId 对应预制件名`（如 44_71~74 填 `44_127`）；`primaryColor`/`secondColor`/`packPrimaryColor`/`packSecondColor` 用于堆叠烟雾与食用粒子，**默认白色；需要配色时允许读取食物对应贴图取颜色面积最宽的颜色（副色取次大或按美术微调）**（如 44_168 甜甜圈：主色棕 `#874221`、副色蓝 `#A9C2E7`） |
 
 ## 行为与存档
 
@@ -38,7 +38,7 @@
 
 - 生成器只自动做基础食物（`Raw`/`Cooked`/`additive`/`foodCollider` + `FoodComponent`，根节点布局按上表）与 `通用_拆袋` 的 `Pack` 状态（参考 35_2031）。
 - `通用_拆袋` 的拆袋点击由 `UnwrapFeature` 承担时无需 `FoodPackageFeature`；Pack 按钮/OpenPackage 与 `FoodPackageFeature`、加热变色、切割（`RawPiece`/`CookedPiece`，`通用_切`）、合成 `combinationList` 等扩展规则仍需按对应房间参考人工补。
-- 人工配色：`primaryColor`/`secondColor`/`packPrimaryColor`/`packSecondColor` 按食物贴图设置（默认白色会不符合美术）。
+- 配色：`primaryColor`/`secondColor`/`packPrimaryColor`/`packSecondColor` 默认白色；允许读取食物对应贴图，取颜色面积最宽的颜色填写（必要时按美术微调）。
 
 ## 组合与冲突（重点）
 

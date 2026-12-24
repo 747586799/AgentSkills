@@ -18,6 +18,7 @@
 | `folder` / `expectedCount` / `exists` / `prefabs` / `box` / `issues` | 路径、数量、已有变体、入箱体检、问题清单 | 脚本已给 |
 | `direct` | 拖拽朝向变化：`1`（原图朝右）/ `-1`（原图朝左）/ `0`（无朝向变化，默认） | 阶段 1 由模型读 `commonRule`（如 `通用_朝向变化`）和道具说明填写；规则见 `base/item-base.md` |
 | `artName` | PRD `artNote=复用` 且房间内没有 `{编号}.png`、只有可复用贴图时填实际贴图名（如 `2122`）；空串按 `{编号}.png` 查找 | 阶段 1/3 由模型按美术判断填写；`ApplyArt` 优先用它取根/`icon` 贴图；见 `base/item-base.md` |
+| `floatState` / `density` / `dragInWater` | PRD「浮沉」列原值（`NA`/`水面`/`水中`/`沉底`）、对应 `DragToolFlotage.density`（水面 `0.5`、水中 `0.8`、沉底 `2`、`NA`/空为 `0`）与 `dragInWater`（`specialRule` 含 `特殊_脱离水域` 为 `false`，其余 `true`） | 脚本已给；`水面`/`水中`/`沉底` 命中 `flotation` 规则卡，生成器自动挂组件并写 `density`/`dragInWater`，无需人工处理；见 `keywords/flotation.md` |
 | `commonRule` / `specialRule` | PRD「程序_通用规则」/「程序_特殊规则」原文 | 脚本已给，阶段 2 关键词提取来源 |
 | `click` | PRD「单击交互效果」原文 | 脚本已给，阶段 2 关键词提取来源；模型据此判断柜门/抽屉开合、屏幕循环、单击特效等，不看名称猜 |
 | `dragEffect` | PRD「拖拽交互效果」原文 | 脚本已给，阶段 2 关键词提取来源 |
@@ -32,11 +33,12 @@
 | `lighting` | 对应 `isLighting`：**由模型在计划阶段按 PRD 判断填写**（脚本不做文本关键词识别）：仅当该行为固定家具且 PRD 名称/单击交互效果/程序Notes 明确写「初始打开」「【开箱前打开】」「默认打开/默认开启」等初始点亮描述时才填 `true`，其余一律 `false` | `keywords/lamp.md` |
 | `initiallyLitAfterUnbox` | 仅当该行为大箱内家具且 PRD 名称/说明明确标注【开箱后默认打开】时填 `true`，其余 `false`；写入大箱 `FurnitureBoxFeature.initiallyLitFurnitureIds` | `keywords/lamp.md` |
 | `lightOnParticle` / `lightOffParticle` | 灯具燃烧/熄灭粒子名（`ITEM_xxx`），读 `particle1`/`particle2` | `keywords/lamp.md` |
-| `drink` / `drinkKind` / `drinkType` / `drinkColor` | 可饮用物品开关与分类/液体类型/倒出颜色；`drinkKind`: `cup`/`bottle`/`infinite`（为空/非法时生成器告警并按 `cup` 构建）；`drinkType`: `normal`/`hot`/`soda`/空串；`drinkColor`: `#RRGGBB`/空串 | `keywords/drink.md` |
+| `lightArtName` / `keepOffIcon` | 家具灯亮灯图贴图名（默认 `{编号}_1`，指定别的贴图时填写）；`keepOffIcon=true` 表示亮灯图仅做局部叠加，保留 `icon` 常显且 `LightFeature.offIcon` 置空 | `keywords/lamp.md` |
+| `drink` / `drinkKind` / `drinkType` / `drinkColor` | 可饮用物品开关与分类/液体类型/倒出颜色；`drinkKind`: `cup`/`bottle`/`infinite`（为空/非法时生成器告警并按 `cup` 构建）；`drinkType`: `normal`/`hot`/`soda`/空串；`drinkColor`: `#RRGGBB`/空串（允许读取贴图取颜色面积最宽的颜色） | `keywords/drink.md` |
 | `dragParticle` / `dragParticleSound` | 拖拽粒子资源名与循环音效名 | `keywords/drag-effect.md`、`keywords/hair-dye.md`、`keywords/comb.md` |
 | `comb` | 梳子类物品（名称含「梳」）：模型置 `true`，生成器补 `DragEffectFeature` + `ITEM_Comb` 粒子与本房间 `CombFeature`，拖拽接触头发/宠物区域时切换粒子颜色 | `keywords/comb.md` |
-| `hairDyeColor` | `通用_染发` 染发色 `#RRGGBB` | `keywords/hair-dye.md` |
-| `lipColor` | 涂口红唇色 `#RRGGBB` | `keywords/lip-color.md` |
+| `hairDyeColor` | `通用_染发` 染发色 `#RRGGBB`（允许读取贴图取颜色面积最宽的颜色） | `keywords/hair-dye.md` |
+| `lipColor` | 涂口红唇色 `#RRGGBB`（允许读取贴图取颜色面积最宽的颜色） | `keywords/lip-color.md` |
 | `handOpen` | 拖到 NPC 手上自动打开 | `keywords/hand-open.md` |
 | `screenCycle` | 单击开机/切换屏幕/关机 | `keywords/screen-cycle.md` |
 | `clickParticle` / `clickParticleSound` | 单击开关粒子与循环音效 | `keywords/click-toggle-effect.md` |
@@ -45,6 +47,8 @@
 | `holdWorkout` / `workoutAnimIndex` / `workoutPlayCount` / `keepWorldRotation` | 手持后播放一次性动作 | `keywords/hold-workout.md` |
 | `specialArea` | 投放区节点名 `trashroom` / `toiletroom` / 空串 | `keywords/trash-toilet.md` |
 | `sitType` | 可坐家具入座类型 `stool` / `toilet` / `sofa` / 空串 | `keywords/sitroom.md` |
+| `clock` / `clockDialOffset` / `clockHourPivot` / `clockMinutePivot` / `clockHourAngleOffset` / `clockMinuteAngleOffset` | 挂钟按当前时间显示：`clock=true` 触发 `EnsureClock` 自动补 `icon/hour`/`icon/minute` 与本房间 `RoomClockFeature`；`clockDialOffset` 指针轴心相对 icon 中心 `[x,y]`、两 pivot 为红色轴心归一化坐标 `[x,y]`、朝向补偿角贴图朝上 0/朝右 90 | `keywords/clock.md` |
+| `bedSleepers` / `bedPets` / `bedOpenOffset` / `bedClosedOffset` | 正面床开合与睡眠/清醒切换：`bedSleepers` 人形睡眠区数量（>0 触发 `EnsureBedSleep`，1=单人、2=双人…）、`bedPets` 是否补 `petsleeproom` 并参与切换（默认 true）、可选被子外观相对 icon 中心偏移 `[x,y]` | `keywords/bed-sleep.md` |
 | `openClose` / `openCloseCount` | 柜门/抽屉开合：`cabinet` / `drawer` / 空串；份数默认 1 | `keywords/cabinet-open-close.md` |
 | `placementAllowedNames` / `placementExcludedNames` | 接收方白名单/黑名单物品预制件名，多个逗号分隔 | `keywords/placement-filter.md` |
 | `longItemContainer` / `keepLongItemVertical` | 细长物容器与保持竖直 | `keywords/placement-filter.md` |
@@ -52,7 +56,7 @@
 | `flip` | 装修模式能否翻转=Y | `keywords/btn-flip.md` |
 | `stack` | `commonRule` 含 `通用_堆叠` | `keywords/storage-stack.md` |
 
-> `plan_assets.py` 会自动给几个字段做初始识别：`light`/`brightness`（从 notes 解析灯光）、`drink`（`通用_喝`）、`audio`（`通用_音响`，并提取 `audioParticles`/`audioSounds`）、`stack`（`通用_堆叠`）。但**交互判断类字段**（`lighting`、`initiallyLitAfterUnbox`、`specialArea`、`sitType`、`openClose`、`drinkKind`/`drinkType`/`drinkColor`、`handOpen`、`screenCycle`、`dragParticle`、`hairDyeColor`、`lipColor`、`clickUnwrapItemId`、`clickSpawnItemId`、`clickParticle`、`holdWorkout`、`placementAllowedNames` 等）必须由模型按对应规则卡填写，生成器不做文本关键词推断。
+> `plan_assets.py` 会自动给几个字段做初始识别：`light`/`brightness`（从 notes 解析灯光）、`drink`（`通用_喝`）、`audio`（`通用_音响`，并提取 `audioParticles`/`audioSounds`）、`stack`（`通用_堆叠`）。但**交互判断类字段**（`lighting`、`initiallyLitAfterUnbox`、`specialArea`、`sitType`、`openClose`、`clock`/`clockDialOffset`/`clockHourPivot`/`clockMinutePivot`/`clockHourAngleOffset`/`clockMinuteAngleOffset`、`bedSleepers`/`bedPets`/`bedOpenOffset`/`bedClosedOffset`、`drinkKind`/`drinkType`/`drinkColor`、`handOpen`、`screenCycle`、`dragParticle`、`hairDyeColor`、`lipColor`、`clickUnwrapItemId`、`clickSpawnItemId`、`clickParticle`、`holdWorkout`、`placementAllowedNames` 等）必须由模型按对应规则卡填写，生成器不做文本关键词推断。
 
 ## 3. 阶段 3 落盘要求
 

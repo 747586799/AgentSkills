@@ -11,7 +11,7 @@
 
 | 字段 | 要求 |
 |---|---|
-| `lipColor` | 只在 `dragEffect` 出现「拖拽到npc脸上可以涂口红」等嘴唇变色描述时填写：按口红美术主色填 `#RRGGBB`（Alpha 恒为 1），如 44_162 口红填 `#F35A96`；其余行留空，生成器不会挂嘴唇变色组件 |
+| `lipColor` | 只在 `dragEffect` 出现「拖拽到npc脸上可以涂口红」等嘴唇变色描述时填写：允许读取口红对应贴图（或 `artName` 复用贴图）获取颜色，取**图片中颜色面积最宽的颜色**，填 `#RRGGBB`（Alpha 恒为 1），如 44_162 口红填 `#F35A96`；其余行留空，生成器不会挂嘴唇变色组件 |
 | `artName` | PRD `artNote=复用` 且无 `{编号}.png` 时填写（如 44_162 填 `2122` 复用 `Assets/Level44/Texture/room4/2122.png`，根/`icon` 尺寸按该贴图 `44×120`）；见 `base/item-base.md` |
 
 ## 生成器自动部分（`EnsureLipstick`）

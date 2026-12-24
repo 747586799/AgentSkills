@@ -27,9 +27,12 @@
 | 组件 | `UnwrapFeature`（`Assets/Level{N}/Script/Features/UnwrapFeature.cs`，命名空间 `Level{N}.Features`）挂物品根节点；缺文件时生成器只告警跳过，需从 Level35 复制并改命名空间，**不要放公共层** |
 | `openButton` | 透明 `btn1` 的 `Button`（`Image alpha=0`、`raycastTarget=1`、`ClickButton.index=预制件名`），尺寸位置对齐 `icon` |
 | `contentsTemplate` | 产出物品预制件（由 `clickUnwrapItemId` 解析为 `Assets/Level{N}/Item/{N}_{id}.prefab`）；找不到时告警跳过 |
-| `openingEffect` | 可选拆袋粒子 Transform，由 `clickUnwrapParticle` 从 `Assets/MainApp/Effect/ParticlePrefab` 挂为子节点，默认 `active=false`，拆开时迁移到新物品上播放；粒子查找优先带 `UIParticle` 的 UI 版（详见 `drag-effect.md` 的粒子查找规则） |
+| `openingEffect` | 可选拆袋粒子 Transform，由 `clickUnwrapParticle` 从 `Assets/MainApp/Effect/ParticlePrefab` 挂为子节点，默认 `active=false`；**位置决定拆袋烟雾生成点**：主路径优先实例化房间 `Menu/Particle/ITEM_OpenBox` 挂到 `controller.cont` 并对齐 `openingEffect.position`（未配置时回退到 `transform.position`）；模板缺失时兜底将 `openingEffect` 保留世界位置重挂到 `contents.transform` 播放（`worldPositionStays = true`）。粒子查找优先带 `UIParticle` 的 UI 版（详见 `drag-effect.md`） |
+| `newItemEffect` | 可选新物品出现粒子 Transform（常用 `Assets/MainApp/Effect/ParticlePrefab/UIPrefabs/ITEM_NewItem.prefab`），挂源物品根节点下、位置/旋转/缩放归零、默认 `active=false`；拆开时重挂到 `contents.transform` 局部原点 `(0,0,0)`，由新物品协程延迟播放，播完按最大粒子时长自动销毁 |
+| `newItemEffectDelay` | `newItemEffect` 与 `newItemSound` 的延迟时间（秒），默认 `0.3` |
 | `openSound` | 默认 `object_package_bag_open` |
-| 行为 | `OnCSCall` 忽略侧栏、关闭小箱和重复点击；`UpdateFinishInfo(Spawn)` → `FeatureUtility.CreateRoomItem` 在原位/原父节点（保留手持）生成新物品 → 播拆袋音效与粒子 → `DeleteItem` + `RemoveUnit` 删除包装并销毁自身；**不可复原**、不写开关状态 |
+| `newItemSound` | 新物品出现音效，默认 `object_new_bling` |
+| 行为 | `OnCSCall` 忽略侧栏、关闭小箱和重复点击；`UpdateFinishInfo(Spawn)` → `FeatureUtility.CreateRoomItem` 在原位/原父节点（保留手持）生成新物品 → 播拆袋音效并在 `openingEffect.position` 播拆袋烟雾 → 将 `newItemEffect` 重挂到新物品并清空原引用，由新物品协程延迟播 `newItemSound` + `newItemEffect` → `DeleteItem` + `RemoveUnit` 删除包装并销毁自身；`OnDisable` 在未拆开禁用时停止/清理并隐藏 `newItemEffect`；**不可复原**、不写开关状态 |
 
 ## 组合与冲突
 
@@ -46,6 +49,8 @@
 
 - [ ] `matchedRules` 含 `unwrap`；`clickUnwrapItemId` 已由用户确认并填写。
 - [ ] 根节点有 `btn1`（透明 Image + Button + ClickButton.index=预制件名）与 `UnwrapFeature`，`contentsTemplate` 指向存在的产出预制件。
+- [ ] `openingEffect` 位置已按视觉期望摆放（`Menu/Particle/ITEM_OpenBox` 会对齐到 `openingEffect.position`）。
+- [ ] 若需新物品出现特效，根节点已挂隐藏的 `ITEM_NewItem` 并绑定到 `newItemEffect`（`newItemEffectDelay`、`newItemSound` 按需配置）。
 - [ ] 若同行还有 `通用_吃` 等，`matchedRules` 同时含 `food`，且 `FoodComponent` 的 `Pack` 状态存在；未漏配。
 - [ ] 产出物品预制件存在，不跨房间引用。
 - [ ] `btn1` 范围、粒子位置已列入人工待补清单。

@@ -18,6 +18,10 @@ import re
 TYPE_MAP = {'地板': 'Floor', '墙面': 'Wall', '天花板': 'Top', '贴地': 'Carpet'}
 AUX_PREFIX = ('99', '199', '299')
 
+# PRD「浮沉」列 -> DragToolFlotage.density；NA/空不挂组件
+FLOTAGE_DENSITY = {'水面': 0.5, '水中': 0.8, '沉底': 2.0}
+FLOTAGE_STATES = tuple(FLOTAGE_DENSITY)
+
 
 def is_resource_item(pid):
     """PRD 编号为非数字前缀的资源名物品（clothes_/cloth_/glasses_/hat_/outfit_ 等）。
@@ -191,6 +195,11 @@ def main():
             # PRD「单击交互效果」原文，供模型判断柜门/抽屉开合、灯光等交互时直接读取
             'click': row.get('click') or '',
             'flip': row.get('flip') == 'Y',
+            # PRD「浮沉」列：NA/空 不挂组件；水面/水中/沉底 由生成器 EnsureFlotation 挂 DragToolFlotage 并写 density
+            'floatState': (row.get('float') or '').strip(),
+            'density': FLOTAGE_DENSITY.get((row.get('float') or '').strip(), 0.0),
+            # 程序特殊规则含「特殊_脱离水域」时起拖立即出水（dragInWater=false），其余一律 true
+            'dragInWater': '特殊_脱离水域' not in (row.get('specialRule') or ''),
             'pickSound': '',
             'dropSound': '',
             'light': False,
@@ -204,7 +213,7 @@ def main():
             # 可饮用物品的分类与液体表现，由「生成计划时的模型」按 PRD 名称/说明填写：
             # drinkKind: cup（可接水/倒水的杯子）/ bottle（一次性饮料）/ infinite（无限续杯）；空串时生成器告警并按 cup 构建
             # drinkType: normal / hot / soda，空串按 normal
-            # drinkColor: #RRGGBB 倒出颜色，空串则沿用 DrinkFeature 默认取色规则
+            # drinkColor: #RRGGBB 倒出颜色（允许读取贴图取颜色面积最宽的颜色），空串则沿用 DrinkFeature 默认取色规则
             'drinkKind': '',
             'drinkType': '',
             'drinkColor': '',
@@ -229,12 +238,15 @@ def main():
             'dragParticle': '',
             # 拖拽循环音效名，可选；PRD 未要求时留空（通用_染发行留空时生成器默认 object_oil_pour_loop）
             'dragParticleSound': '',
-            # 通用_染发染发色：#RRGGBB，由模型按美术主色/PRD 说明填写；空串保留粒子默认颜色
+            # 通用_染发染发色：#RRGGBB（允许读取贴图取颜色面积最宽的颜色）；空串保留粒子默认颜色
             'hairDyeColor': '',
             # 嘴唇变色（涂口红）：dragEffect 含「拖拽到npc脸上可以涂口红」类描述时由模型填 #RRGGBB；空串不挂 LipColorFeature
             'lipColor': '',
             # 美术复用别名：{编号}.png 不存在但 PRD artNote=复用且房间有可复用贴图时，由模型填写实际贴图名（如 2122）
             'artName': '',
+            # 家具灯亮灯图贴图名：用户/美术指定了非默认「{编号}_1」亮灯图时由模型填写（如 46_1021 填 1021_2，
+            # 变体 46_1021_1 填 1021_3）；空串时生成器按默认约定「{编号}_1」查找，找不到再用 icon 占位
+            'lightArtName': '',
             # 灯具粒子：light=true 且 click 为打开/关闭灯具时，模型读 particle1/particle2 提取 ITEM_xxx；无则空串
             'lightOnParticle': '',
             'lightOffParticle': '',
@@ -265,6 +277,24 @@ def main():
             'specialArea': '',
             # 可坐家具的入座类型，同样由模型填写：stool / toilet / sofa / 空串（空串表示不需要 sitroom）
             'sitType': '',
+            # 挂钟按当前时间显示：模型按 keywords/clock.md 判断后填写。
+            # clock=true 时生成器 EnsureClock 自动补 icon/hour、icon/minute 并挂本房间 RoomClockFeature；
+            # 几何/朝向由模型按实际贴图量取后写入：dialOffset 为指针轴心相对 icon 中心的 anchoredPosition [x,y]，
+            # pivot 为指针贴图红色轴心归一化坐标 [x,y]；朝向补偿角贴图 0° 朝上填 0、朝右填 90。
+            'clock': False,
+            'clockDialOffset': [],
+            'clockHourPivot': [],
+            'clockMinutePivot': [],
+            'clockHourAngleOffset': 0,
+            'clockMinuteAngleOffset': 0,
+            # 正面床被子开合 + 睡眠/清醒切换：模型按 keywords/bed-sleep.md 判断后填写。
+            # bedSleepers 为人形睡眠区数量（1=单人床，2=双人床…；0 表示不生成）；bedPets=true 时同时补 petsleeproom 并参与切换。
+            # 被子外观默认取 {编号}_1.png（盖好）/ {编号}_2.png（掀开），位置按 44_106 比例占位；
+            # 如需精调，可填相对 icon 中心的偏移 [x,y]（bedOpenOffset 对应 icon_1、bedClosedOffset 对应 icon_2）。
+            'bedSleepers': 0,
+            'bedPets': True,
+            'bedOpenOffset': [],
+            'bedClosedOffset': [],
             # 柜门/抽屉开合：柜门填 cabinet、抽屉填 drawer、空串表示不补（生成器只读这两个字段）
             'openClose': '',
             'openCloseCount': 0,
@@ -388,6 +418,10 @@ def main():
     print(f'[plan] 灯光（isLight + brightness；lighting 由模型按 PRD 判定后填写）：{len(lights)} 行')
     for e in lights:
         print(f'   - {e["id"]} {e["name"]}: {e["lightNote"]} -> brightness {e["brightness"]}, isLighting={int(e["lighting"])}')
+    flotage = [e for e in plan if e['floatState'] in FLOTAGE_STATES]
+    print(f'[plan] 浮沉（DragToolFlotage + density + dragInWater）：{len(flotage)} 行')
+    for e in flotage:
+        print(f'   - {e["id"]} {e["name"]}: {e["floatState"]} -> density {e["density"]}, dragInWater={int(e["dragInWater"])}')
     if extras:
         print(f'[plan] 非 PRD 预制件 {len(extras)} 个（变体/辅助/历史遗留）：' + ', '.join(extras[:20]) + (' ...' if len(extras) > 20 else ''))
     print(f'[plan] 计划已写入 {args.out}')

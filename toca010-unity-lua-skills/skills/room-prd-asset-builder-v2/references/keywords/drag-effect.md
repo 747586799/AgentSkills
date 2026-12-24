@@ -22,7 +22,7 @@
 | 组件 | `DragEffectFeature`（`Assets/Level{N}/Script/Features/DragEffectFeature.cs`，命名空间 `Level{N}.Features`）挂物品根节点；缺文件时生成器只告警不挂组件，需从 Level35 复制并改命名空间，**不要放到公共层** |
 | 粒子子节点 | 名字固定为 `dragParticle` 值（如 `ITEM_DragPillow`），从 `Assets/MainApp/Effect/ParticlePrefab` 公共层查找，**优先选择带 `UIParticle` 组件的预制体（`UIPrefabs` 优先，如 `ITEM_OpenBox`、`ITEM_Cream`、`ITEM_FreshSpray`、`ITEM_SoapFoam` 都有 UI 版）**，没有 UIParticle 版本时才回退 `Prefabs` 原生版本（如 `ITEM_Candle`、`ITEM_DragPillow`）；挂在根节点下、锚点居中、`(0,0)`、缩放 1、默认 `active=false` |
 | `effectRoot` | 指向上述粒子子节点的 `Transform` |
-| `rotationTarget` / `dragRotationZ` / `rotationDuration` | 拖拽旋转节点与角度；纯粒子物品保持 `null` / `0` / `0` |
+| `rotationTarget` / `dragRotationZ` / `rotationDuration` | 拖拽旋转节点与角度；纯粒子物品保持 `null` / `0` / `0`；**当 `commonRule` 含 `通用_旋转角度04_洗护品` 时，`dragRotationZ` 只能取 `45` 或 `-45`**（按倾倒/使用方向选正负，禁止填其他角度） |
 | `effectStopMode` | 枚举 `0 StopEmission / 1 Deactivate / 2 Default`；生成器默认写 `2`（Default：按 `EffectController` 位置自动判断，局部特效立即隐藏，世界/房间特效停止发射保留残余粒子） |
 | `loopSound` | 对应 plan 的 `dragParticleSound`，默认空串 |
 | 行为 | `OnBeginDrag` 激活 `effectRoot` 并按类型播放：`UIParticle.Play()+StartEmission()`、`Particle2DUGUI.ResetParticle()+Play()`、原生 `ParticleSystem.Play(false)`；可选旋转到 `dragRotationZ` 并播放循环音效；`OnBeforeEndDrag` 停循环音效；`OnEndDrag` 停止发射/隐藏并按需归零旋转；`OnDisable` 立即停效、清粒子、停音效 |

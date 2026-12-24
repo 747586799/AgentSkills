@@ -14,6 +14,7 @@
 | `notes`（读取 `/tmp/prd<房间>.json` 的 PRD「程序Notes」原文；plan 中保留 `lightNote`） | 灯光描述、接受方限定说明（如「只能收纳96-牙刷」）等 |
 | `name` | 道具名称，用于名称约定类规则（含「书」、可坐家具、马桶/垃圾桶等） |
 | `flip` | 装修模式下能否翻转=Y |
+| `floatState`（PRD「浮沉」列） | `NA` / `水面` / `水中` / `沉底`；`水面`/`水中`/`沉底` 命中 `flotation`，由生成器挂 `DragToolFlotage` 并写 `density` |
 | `particle1` / `particle2` / `particle3` | 粒子列，是功能参数来源（仅当对应动作关键词命中时才提取 `ITEM_xxx`） |
 | PRD 编号 | 非数字前缀资源名（`clothes_`/`cloth_`/`glasses_` 等）→ `creationMode=smallBoxResource` |
 | `artNote` | `artNote=复用` 且房间无 `{编号}.png` → 填 `artName` |
@@ -27,6 +28,8 @@
 | `storage-stack` | `通用_收纳_敞口`、`通用_收纳_封口`、`通用_堆叠`、`通用_收纳` | commonRule | 无 | [storage-stack.md](storage-stack.md) | 容器/台面 `collider`/`collider_1`、`Collider2DTool{N}`、`isContainer`/`isAdsorption`、`size` |
 | `drink` | `通用_喝`；`特殊_液体混合`；`特殊_雪顶/纹理液体` | commonRule / specialRule | `kind=item` | [drink.md](drink.md) | `drink`/`water`/`receiveWater`/`icon`、`DrinkFeature`、`WaterCupFeature`、`drinkKind`/`drinkType`/`drinkColor`、`snowTopLiquid`、`afterDrinkFaces`（人工） |
 | `food` | `通用_吃`、`通用_食物堆叠`、`通用_拆袋`（食物包装行）、`通用_切` | commonRule | `kind=item` | [food.md](food.md) | `FoodComponent`、`Raw`/`Cooked`/`Pack`/`additive`/`foodCollider`、根底边 pivot、底部薄条碰撞盒、`triggerType=Range` |
+| `stove` | 灶台、燃气灶、电磁炉、烤箱、加热/烹饪食物 | name / click / dragEffect / notes | `kind=furniture` | [stove.md](stove.md) | 本房间 `StoveFeature`、`DragItem{N}.CheckIsCooking()`、`ClickEvent{N}.IsSkipEvent()`、`ovenDoor`/`ovenStorage`/`hobSurface`/`burnerButton`/`flames`/`burnerKnobs`/`ovenAudio`（人工挂载配置） |
+| `elevator` | 电梯、电梯门、电梯按钮、开关电梯门、点击楼层按钮传送/切层、「见系统文档电梯部分」 | name / click / dragEffect / notes | `kind=furniture` | [elevator.md](elevator.md) | 本房间 `ElevatorFeature` + `DoorField`（`mask/floor`、`doorButton` 左右 `Filled` 滑动门 + `leftEdge`/`rightEdge` + `blockmask`、`floorButtons`）、各层场景 `GameUI` 挂 `ElevatorRoomFeature`、`NewUIController{N}` 跨层搬运与到站开门（人工挂载配置，参考 `35_3062`） |
 | `unwrap` | click 含「单击可拆袋掉落袋中物品（新物品生成），无法复原」类描述 | click | `kind=item` | [unwrap.md](unwrap.md) | `btn1`、`UnwrapFeature`、`clickUnwrapItemId`/`clickUnwrapParticle`（产出 id 必须先问用户） |
 | `click-spawn` | click 含「单击生成XX」「单击可生成新物品【XX】」类描述 | click | `kind=item` | [click-spawn.md](click-spawn.md) | `btn1`、`ClickSpawnFeature`、`clickSpawnItemId`（必须先问用户） |
 | `screen-cycle` | click 含「单击开机/切换屏幕/关机」 | click | `kind=item`（电视等家具参考同结构） | [screen-cycle.md](screen-cycle.md) | `btn1`、`screens`/`screen0..N`、`ScreenCycleFeature`、`screenCycle=true` |
@@ -46,10 +49,12 @@
 | `plate-stack` | `特殊_堆叠_盘子` | specialRule | `kind=item` | [plate-stack.md](plate-stack.md) | `collider` 叠放基准条、`Collider2DTool{N}`、`DragItem.stackMutexGroup=plate` |
 | `book` | 名称含「书」且 `kind=item` 且有同名贴图 | name | `kind=item` | [book.md](book.md) | `close`/`open`、`collider`/`size`、`BookFeature`、`triggerRange` 对调 |
 | `sitroom` | 可坐家具：凳/椅/长凳/坐墩/沙发/马桶 | name | `kind=furniture`，生成计划时填 `sitType` | [sitroom.md](sitroom.md) | `sitroom` + `SitRoomProfile`、`sitType` |
-| `clock` | 名称/说明含「挂钟」「时钟」「钟表」「座钟」「闹钟」等，或要求按当前时间显示指针 | name / notes | `kind=furniture`（物品钟表参考同结构） | [clock.md](clock.md) | `icon/hour`/`icon/minute`（轴心 pivot + 朝向补偿）、本房间 `RoomClockFeature`、侧栏预览固定 12 点 |
-| `bed-sleep` | PRD 含「切换睡眠-清醒状态」「被子也会发生状态变化」「被子掀开时拖 npc 到床上是清醒状态」「仅限正面床&非宠物类npc」等 | click / dragEffect / notes / name | `kind=furniture`（正面床，仅人形 NPC） | [bed-sleep.md](bed-sleep.md) | `sleeproom`/`sleeproom_N`、被子开合外观 + `btn1`、本房间 `SleepToggleFeature`、`statusIndex=2`（避开 `statuses[0]`） |
+| `clock` | 名称/说明含「挂钟」「时钟」「钟表」「座钟」「闹钟」等，或要求按当前时间显示指针 | name / notes | `kind=furniture`（物品钟表参考同结构） | [clock.md](clock.md) | `clock=true` + `clockDialOffset`/`clockHourPivot`/`clockMinutePivot`/朝向补偿；生成器 `EnsureClock` 自动补 `icon/hour`/`icon/minute` 与本房间 `RoomClockFeature`、侧栏预览固定 12 点 |
+| `bed-sleep` | PRD 含「切换睡眠-清醒状态」「被子也会发生状态变化」「被子掀开时拖 npc 到床上是清醒状态」等 | click / dragEffect / notes / name | `kind=furniture`（正面床，人形 NPC 与宠物） | [bed-sleep.md](bed-sleep.md) | `bedSleepers`/`bedPets`（+可选 `bedOpenOffset`/`bedClosedOffset`）；生成器 `EnsureBedSleep` 自动补 `sleeproom`/`sleeproom_N`、`petsleeproom`、被子外观、`openBtn` 与本房间 `SleepToggleFeature`、`statusIndex=2`（避开 `statuses[0]`） |
 | `placement-filter` | notes「只能收纳96-牙刷」「仅可放杂志和报纸」等接收方限定；容器需细长物收纳/保持竖直 | notes / 容器用途 | 无 | [placement-filter.md](placement-filter.md) | `PlacementTargetFilter`、`PlacementFilterFeature`、`LongItemPlacement`、`placementAllowedNames`/`placementExcludedNames`/`longItemContainer`/`keepLongItemVertical` |
+| `multi-item-hook` | notes 含「可挂：……」列出多个物品编号，或家具带多个挂钩允许多种物品任意挂载 | notes / 美术挂钩 | `kind=furniture` + 对应物品 | [multi-item-hook.md](multi-item-hook.md) | `hook_1..N` + `PlacementTargetFilter`（+按需 `LongItemPlacement`）；物品端 `HangableItemFeature`（+毛巾类 `TowelFoldFeature`） |
 | `btn-flip` | `flip=Y` | flip | `kind=furniture` | [btn-flip.md](btn-flip.md) | `icon/btnFlip`（默认隐藏）、`ButtonScale`、`NightLight`、`DragFurniture.btnFlip` |
+| `flotation` | PRD「浮沉」= `水面` / `水中` / `沉底`（`NA`/空不命中） | PRD 浮沉（plan `floatState`） | 所有预制件 | [flotation.md](flotation.md) | 根节点 `DragToolFlotage`、`density`（水面 0.5 / 水中 0.8 / 沉底 2）、`dragInWater`（`特殊_脱离水域` 时 false，其余 true）、`floatState`/`density`/`dragInWater` |
 | `smallbox-resource` | PRD 物品编号为非数字前缀资源名（`clothes_`/`cloth_`/`glass_`/`glasses_`/`hat_`/`outfit_` 等） | PRD 编号 | `kind=item` | [smallbox-resource.md](smallbox-resource.md) | `creationMode=smallBoxResource`、不建预制件、小箱 `pos` 同名空占位节点 |
 | `base-direct` | `通用_朝向变化` 或说明要求拖拽朝向变化 | commonRule / name 说明 | `kind=item` | [../base/item-base.md](../base/item-base.md) 的 `direct` 节 | `direct=1/-1` |
 | `base-art-reuse` | `artNote=复用` 且无 `{编号}.png` | artNote | 无 | [../base/item-base.md](../base/item-base.md) 的 `artName` 节 | `artName`、`ApplyArt` 复用贴图 |

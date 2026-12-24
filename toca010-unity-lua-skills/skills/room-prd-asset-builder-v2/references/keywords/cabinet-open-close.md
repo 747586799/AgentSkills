@@ -53,7 +53,7 @@
 - 「可关闭」的本质：关闭时 `CabinetFeature` 把 `storage` 下带 `Collider2DTool` 节点的 `Collider2D.enabled=false`（退出物品落点候选），同时容器缩到 `(0.001,0.001,1)` 并 `SetActive(false)`；开抽屉顺序是「缩到 0.001 → 显示 → 补间放大 → 完成后才启用碰撞」，关抽屉是「禁碰撞 → 缩小 → 隐藏」，补间期间 `ToggleRequested` 拒绝重复点击。
 - 只禁 collider 不会把已放进去的物品吐出来（物品仍挂在 `storage` 下）；要它们跟着消失就保留 `SetActive`/缩放。若 PRD 只要求「关着不能放」，可以简化成只切 `Collider2D.enabled`，但必须在交付说明里写清这一处与 35_2100 的差异。
 - 音效：抽屉 `object_drawer_open_` / `object_drawer_close_`，柜门 `object_closet_open` / `object_closet_close`；以 `_` 结尾按项目随机前缀播放。
-- 房间隔离：用本房间 `Assets/Level{N}/Script/Features/FrameOpenCloseFeature.cs` 与 `CabinetFeature.cs`（`Level{N}.Features`），`collider` 用 `Collider2DTool{N}`，不得引用 Level35 的实现。
+- 房间隔离：用本房间 `Assets/Level{N}/Script/Features/FrameOpenCloseFeature.cs` 与 `CabinetFeature.cs`（`Level{N}.Features`），`collider` 用 `Collider2DTool{N}`，不得直接引用其他房间实现。缺少脚本时**优先从 `Level44` 复制并改命名空间**（含 `DoorField` 联动），不要优先取 `Level35`。
 
 ## 组合与冲突
 

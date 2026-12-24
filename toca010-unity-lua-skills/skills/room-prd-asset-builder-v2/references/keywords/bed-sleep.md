@@ -4,22 +4,28 @@
 - 触发来源：`click` / `dragEffect` / `notes` / `name`
 - 触发条件：床类家具（`kind=furniture`），PRD 描述包含「切换睡眠-清醒状态」「被子也会发生状态变化」「被子处于掀开状态时，拖 npc 到床上都会是清醒状态」等语义；预制件有被子开合两套外观（如 `icon_1` 掀开 / `icon_2` 盖好）与可供角色躺卧的 `sleeproom`。人形 NPC 与宠物（`petsleeproom`）均参与切换；若某房间 PRD 明确只要人形，则不把 `petsleeproom` 配进 `sleepRooms` 即可。
 - 适用：`kind=furniture`（正面床 / 双人床；人形 NPC + 宠物）
-- 产物摘要：`sleeproom`/`sleeproom_N`、`petsleeproom` + 被子开合外观 + 开关按钮 + 本房间 `SleepToggleFeature`；不新增 plan 字段。
+- 产物摘要：`sleeproom`/`sleeproom_N`、`petsleeproom` + 被子开合外观 + 开关按钮 + 本房间 `SleepToggleFeature`。
 - 参考实现：`Assets/Level44/Furniture/44_106.prefab`、`Assets/Level44/Script/Features/SleepToggleFeature.cs`；原始组件参考 `Assets/Level38/Furniture/38_2016.prefab`（`SleepToggleComponent` + `ToggleStateComponent`）、`Assets/Level45/Script/ClickEvent45.cs`（45_43）、`Assets/Level48/Script/ClickEvent48.cs`（48_1044）。
-- 生成器现状：**暂不自动装配**，由人工按本卡补睡眠区、按钮、Feature 副本并回填字段；`matchedRules` 仍需记录 `bed-sleep`。
+- 生成器现状：**自动装配**（`RoomPrdPrefabGenerator.EnsureBedSleep` 读取 `plan.bedSleepers`/`bedPets`/`bedOpenOffset`/`bedClosedOffset`，自动补睡眠区、宠物区、被子外观、透明按钮并挂 `SleepToggleFeature` 回填字段）；若本房间缺 `SleepToggleFeature.cs` 副本，生成器会告警跳过挂载。
 
 ## plan 字段（模型判断）
 
-无新增 plan 字段；在本行 `matchedRules` 记录 `"bed-sleep"`，并在交付说明列出人工待补项。
+| 字段 | 含义 |
+|---|---|
+| `bedSleepers` | 人形睡眠区数量（1=单人床，2=双人床…，最多 8；`0` 表示不生成；命中本卡必须 >0） |
+| `bedPets` | 布尔，是否同时补 `petsleeproom` 并加入 `sleepRooms` 参与切换（默认 `true`；PRD 明确宠物不参与时填 `false`） |
+| `bedOpenOffset` / `bedClosedOffset` | 可选 `[x, y]`，被子掀开（`icon_1`）/盖好（`icon_2`）外观相对 `icon` 中心的偏移；缺省按 44_106 比例占位 |
+
+- 模型填写 `bedSleepers` / `bedPets`（及可选偏移）并在 `matchedRules` 记录 `"bed-sleep"`。
 
 ## 预制件结构要求
 
 | 项 | 要求 |
 |---|---|
-| 睡眠区 | `sleeproom`（必须为家具根节点**直接子节点**，名字前缀 `sleeproom` 才被角色识别）；双人床再加 `sleeproom_1`。Layer `5`，`BoxCollider2D`（`isTrigger` 关闭），挂公共层 `SleepRoomProfile`（`sleepLocalY` 控制躺卧 Y），同类已有 `44_106` 可按其比例参考 |
+| 睡眠区 | `sleeproom`（必须为家具根节点**直接子节点**，名字前缀 `sleeproom` 才被角色识别）；双人床再加 `sleeproom_1`。Layer `5`，`BoxCollider2D`（`isTrigger` 关闭），挂公共层 `SleepRoomProfile`（`sleepLocalY` 控制躺卧 Y），同类已有 `44_106` 可按其比例参考；生成器按 44_106 比例占位并给 `sleeproom*` 挂 `RectMask2D`（padding=`(-宽, 0, -宽, -高)`），位置尺寸需按美术微调 |
 | 宠物区 | `petsleeproom`（Layer `5`、`BoxCollider2D isTrigger=1`、挂公共层 `PetSleepRoomProfile`）**同样放进 `sleepRooms`**，与人形 `sleeproom*` 一起参与睡眠/清醒切换；宠物睡眠= 28sleep 动画(70)+打呼，清醒= 25idle(67) 且 `state` 置空 |
 | 底部裁切遮罩 | 可在每个 `sleeproom*` 节点直接挂 `RectMask2D`（不新增中间父节点，避免改变角色存档路径 `sleeproom`），`SleepToggleFeature` 每帧把 `padding` 设为 `(-宽, 0, -宽, -高)`：底部保持按 sleeproom 自身下沿裁切，左右与顶部各扩出睡眠区自身尺寸，只裁角色底部超出部分，不裁床/被子本体，且不随被子开合变化 |
-| 被子外观 | `openVisual` = 被子**掀开**（44_106 为 `icon_1` / `106_2.png`），`closedVisual` = 被子**盖好**（44_106 为 `icon_2` / `106_1.png`）；两套外观挂在根节点下且渲染顺序在 `sleeproom` 之后，保证覆盖角色 |
+| 被子外观 | `openVisual` = 被子**掀开**（44_106 为 `icon_1` / `106_2.png`），`closedVisual` = 被子**盖好**（44_106 为 `icon_2` / `106_1.png`）；贴图沿用 `{编号}_2.png` 掀开 / `{编号}_1.png` 盖好约定，两套外观挂在根节点下且渲染顺序在 `sleeproom` 之后，保证覆盖角色 |
 | 默认外观 | 预制件初始激活状态应为「盖好」：`openVisual` 不激活、`closedVisual` 激活（无存档记录时默认盖好） |
 | 点击按钮 | 透明点击区域（`openBtn` / `btn1`，`Image.raycastTarget=1`、`Button(Transition=None)` + `ClickButton(index=预制件名)`），放在被子/角色上层可覆盖床面 |
 | 根节点组件 | `DragFurniture` + 本房间 `SleepToggleFeature`（通过 `ClickEventFeatureDispatcher` 收点击/读档，忽略 `furniture.isInMenu`）；不要改 `DragItem{N}`/`NewDragToolPlayer` 主逻辑 |
@@ -62,14 +68,14 @@
 
 ## 人工补齐
 
-- 本房间 `SleepToggleFeature.cs` 源码副本与命名空间。
-- `sleeproom`/`sleeproom_N` 几何、`SleepRoomProfile.sleepLocalY` 按床面美术调；`openVisual`/`closedVisual` 贴图与渲染层级、按钮范围按美术实测调。
+- 本房间 `SleepToggleFeature.cs` 源码副本与命名空间（若房间内尚无副本；生成器检测不到类型会告警跳过挂载）。
+- `bedSleepers`/`bedPets` 与可选偏移按 PRD 与美术确认；生成器按 44_106 比例占位，`sleeproom`/`petsleeproom` 几何、`SleepRoomProfile.sleepLocalY`、按钮范围、`openVisual`/`closedVisual` 位置与缺失贴图需按美术微调。
 - 旧存档若残留旧逻辑写在 `statuses[0]` 的被子状态，新逻辑读 `statuses[1]` 会按默认盖好恢复，必要时清理旧存档或补迁移。
 
 ## 验收点
 
-- [ ] `matchedRules` 含 `bed-sleep`。
-- [ ] 本房间存在 `SleepToggleFeature.cs` 副本，挂在床根节点，字段 `toggleButton`/`openVisual`/`closedVisual`/`sleepRooms` 全部回填，`statusIndex=2`。
+- [ ] `matchedRules` 含 `bed-sleep`，`bedSleepers>0`、`bedPets` 为布尔。
+- [ ] 本房间存在 `SleepToggleFeature.cs` 副本，挂在床根节点，字段 `toggleButton`/`openVisual`/`closedVisual`/`sleepRooms` 全部回填，`statusIndex=2`（`EnsureBedSleep` 已自动生成结构与回填，需确认副本存在且无告警跳过）。
 - [ ] 预制件初始外观为盖好（`openVisual` 隐藏、`closedVisual` 显示），点击按钮可切换被子并播放音效。
 - [ ] 点击切换后，床上人形 NPC 同步进入/退出睡眠：盖好有睡脸 `"18"` + 睡眠特效；掀开无睡脸/无特效，角色仍躺在 `sleeproom` 中。
 - [ ] 点击切换后，`petsleeproom` 中的宠物同步切换：盖好玩 28sleep(70) 并打呼，掀开玩 25idle(67)、停止打呼且 `state` 为空。

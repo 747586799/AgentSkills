@@ -28,7 +28,7 @@ KNOWN_RULES = {
     'click-toggle-effect', 'cabinet-open-close', 'lamp', 'drag-effect', 'comb', 'hand-open',
     'hold-workout', 'lip-color', 'hair-dye', 'audio', 'long-item', 'drag-visual',
     'trash-toilet', 'plate-stack', 'book', 'sitroom', 'placement-filter', 'btn-flip',
-    'smallbox-resource', 'clock', 'bed-sleep',
+    'smallbox-resource', 'clock', 'bed-sleep', 'flotation', 'stove', 'elevator',
     # 基础字段索引行（不要求必须写进 matchedRules，但允许出现）
     'base-direct', 'base-art-reuse',
 }
@@ -52,6 +52,8 @@ FEATURE_FILES = {
     'drag-visual': ['DragVisualFeature.cs'],
     'clock': ['RoomClockFeature.cs'],
     'bed-sleep': ['SleepToggleFeature.cs'],
+    'stove': ['StoveFeature.cs'],
+    'elevator': ['ElevatorFeature.cs', 'ElevatorRoomFeature.cs'],
 }
 
 
@@ -117,12 +119,23 @@ def detect_rules(row):
         detected.add('sitroom')
     if '钟' in name or any(tok in (click + ' ' + drag + ' ' + npc) for tok in ('当前时间', '实时时间')):
         detected.add('clock')
+    if kind == 'furniture' and any(tok in name for tok in ('灶', '烤箱', '电磁炉', '燃气灶')):
+        detected.add('stove')
+    if kind == 'furniture' and (
+            name in ('电梯', '电梯门', '电梯按钮')
+            or ('电梯' in name and any(
+                tok in (name + ' ' + click + ' ' + drag + ' ' + common + ' ' + special)
+                for tok in ('电梯门', '电梯按钮', '开关门', '打开', '关闭', '楼层', '传送', '切层')))
+            or '系统文档电梯' in (click + ' ' + drag)):
+        detected.add('elevator')
     if kind == 'furniture' and '床' in name and any(
             tok in (click + ' ' + drag + ' ' + npc + ' ' + common + ' ' + special)
             for tok in ('睡眠', '清醒', '被子', '掀开')):
         detected.add('bed-sleep')
     if kind == 'furniture' and row.get('flip'):
         detected.add('btn-flip')
+    if (row.get('floatState') or '') in ('水面', '水中', '沉底'):
+        detected.add('flotation')
     if row.get('creationMode') == 'smallBoxResource':
         detected.add('smallbox-resource')
     return detected
@@ -173,10 +186,19 @@ def check_row(row, room, assets, findings):
         add(findings, 'FAIL', row, 'initiallyLitAfterUnbox 必须为 JSON 布尔值')
     if row.get('light') and row.get('brightness') not in (1, 2, 3):
         add(findings, 'FAIL', row, f'light=true 但 brightness 非法：{row.get("brightness")!r}')
+    if not isinstance(row.get('lightArtName', ''), str):
+        add(findings, 'FAIL', row, 'lightArtName 必须为字符串（亮灯图贴图名）')
     if row.get('specialArea') not in ('', 'trashroom', 'toiletroom'):
         add(findings, 'FAIL', row, f'specialArea 取值非法：{row.get("specialArea")!r}')
     if row.get('sitType') not in ('', 'stool', 'toilet', 'sofa'):
         add(findings, 'FAIL', row, f'sitType 取值非法：{row.get("sitType")!r}')
+    float_state = row.get('floatState') or ''
+    if float_state not in ('', 'NA', '水面', '水中', '沉底'):
+        add(findings, 'WARN', row, f'floatState 取值未识别：{float_state!r}（PRD 浮沉应为 NA/水面/水中/沉底）')
+    expected_drag_in_water = '特殊_脱离水域' not in special
+    if row.get('dragInWater') is not expected_drag_in_water:
+        add(findings, 'FAIL', row,
+            f'dragInWater 应为 {expected_drag_in_water}（specialRule 含 特殊_脱离水域 时为 false，其余为 true），当前 {row.get("dragInWater")!r}')
 
     # 规则闭环检查
     def need(cond, msg, sev='FAIL'):
@@ -241,8 +263,28 @@ def check_row(row, room, assets, findings):
             need(row.get('sitType') == 'sofa', '沙发 sitType 应为 sofa')
     if 'btn-flip' in matched_set:
         need(bool(row.get('flip')), '命中 btn-flip 但 flip 不为 true')
+    if 'flotation' in matched_set:
+        need(float_state in ('水面', '水中', '沉底'), '命中 flotation 但 floatState 不是 水面/水中/沉底')
+        expected_density = {'水面': 0.5, '水中': 0.8, '沉底': 2.0}.get(float_state)
+        if expected_density is not None:
+            density = row.get('density')
+            need(isinstance(density, (int, float)) and abs(float(density) - expected_density) < 1e-4,
+                 f'flotation 的 density 应为 {expected_density}（PRD 浮沉={float_state}），当前 {density!r}')
     if 'smallbox-resource' in matched_set:
         need(row.get('creationMode') == 'smallBoxResource', '命中 smallbox-resource 但 creationMode 不是 smallBoxResource')
+    if 'clock' in matched_set:
+        need(bool(row.get('clock')), '命中 clock 但 plan.clock 不为 true')
+        for field, label in (('clockDialOffset', '表盘圆心偏移 [x,y]'),
+                             ('clockHourPivot', '时针红色轴心 pivot [x,y]'),
+                             ('clockMinutePivot', '分针红色轴心 pivot [x,y]')):
+            value = row.get(field)
+            if not (isinstance(value, list) and len(value) == 2 and all(isinstance(v, (int, float)) for v in value)):
+                add(findings, 'WARN', row, f'clock 的 {field} 未填（{label}），生成器会退化占位，需量取后补充')
+    if 'bed-sleep' in matched_set:
+        sleepers = row.get('bedSleepers')
+        need(isinstance(sleepers, int) and sleepers > 0, '命中 bed-sleep 但 bedSleepers 未填正整数（人形睡眠区数量）')
+        need(isinstance(row.get('bedPets'), bool), 'bed-sleep 的 bedPets 必须为 JSON 布尔值')
+        need(kind == 'furniture', 'bed-sleep 只适用于家具', 'WARN')
     if 'drink' in matched_set or '通用_喝' in common:
         if row.get('drink') and not row.get('drinkKind'):
             add(findings, 'WARN', row, '可饮用物品 drinkKind 未填写（生成器会告警并按 cup 构建；建议显式填 cup/bottle/infinite）')

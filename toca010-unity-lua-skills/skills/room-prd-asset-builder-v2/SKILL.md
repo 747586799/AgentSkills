@@ -20,6 +20,11 @@ description: 按房间 PRD 分层装配家具与物品资产：按类型取基�
 - 写操作只做被点名的范围内对象；范围外的一律不动（不顺手改其他预制件、不批量重打 AB、不清理“多余”文件）。
 - **目标预制件已存在时一律跳过生成**：不删除、不覆盖、不改名、不改字段。只有用户明确说“重新生成 / 覆盖 / 删除重建”时才允许替换，并且先列出受影响文件清单再执行。
 
+## 装配约束：禁止根据图片内容修改/推断预制体结构
+
+- 装配前/装配时只能依据本 skill 的结构、规则卡，以及按 id 获取的贴图路径、尺寸、是否存在等信息装配预制体；禁止通过读取图片画面内容、视觉识别、像素/alpha 分析来推断或修改预制体结构（节点、图层、组件、资源绑定等）。
+- **取色例外**：当字段需要颜色值时（例如食物 `primaryColor`/`secondColor`/`packPrimaryColor`/`packSecondColor`、饮品 `drinkColor`、染发剂 `hairDyeColor`、口红 `lipColor` 等），允许读取对应贴图获取颜色；取色方式统一为**图片中颜色面积最宽（像素占比最高）的颜色**，转 `#RRGGBB`（Alpha 恒为 1）。该例外仅用于取色，不得用来修改或推断预制体结构。
+
 ## 前置信息
 
 向用户确认（缺失才问）：
@@ -73,6 +78,7 @@ python3 scripts/plan_assets.py \
 | `notes`（读取 `/tmp/prd<房间>.json` 的 PRD「程序Notes」原文） | 灯光描述（常规光/弱光/强光 + 数值）、只能收纳XX/仅可放XX 等限定 |
 | `name` | 含「书」、梳子类（含「梳」）、可坐家具（凳/椅/沙发/长凳/坐墩/马桶）、【开箱前打开】/【开箱后默认打开】等 |
 | `flip` | 装修模式下能否翻转=Y |
+| PRD「浮沉」（plan `floatState`：`NA` / `水面` / `水中` / `沉底`） | 非 `NA` 时在根节点挂公共层 `DragToolFlotage` 并按状态写 `density`（水面 0.5 / 水中 0.8 / 沉底 2）；`specialRule` 含 `特殊_脱离水域` 时 `dragInWater=false`，其余 `true`；`NA`/空不挂组件 |
 | `particle1..3` | 参数来源，仅当对应动作关键词命中时才提取 `ITEM_xxx` |
 | PRD 编号 / `artNote` | 非数字前缀资源名 → `smallBoxResource`；`artNote=复用` → `artName` |
 
@@ -82,7 +88,7 @@ python3 scripts/plan_assets.py \
 
 1. 把阶段 2 收集的关键词对照索引表，得到规则 id 列表与对应关键词规则卡路径。
 2. 逐张打开命中的规则卡（一个关键词可能对应多张卡/多个产物；多个关键词可能指向同一卡内不同小节，例如 `特殊_液体混合`、`特殊_雪顶/纹理液体` 在 `drink.md`，`通用_拆袋` 的食物形态在 `food.md`）。
-3. **读实际功能源码/生成器方法确认字段**：规则卡给出产物、字段与参考实现；涉及本房间 Feature 时打开 `Assets/Level{N}/Script/Features/*.cs` 核对序列化字段名与语义，再补组件或勾选/填写字段。
+3. **读实际功能源码/生成器方法确认字段**：规则卡给出产物、字段与参考实现；涉及本房间 Feature 时打开 `Assets/Level{N}/Script/Features/*.cs` 核对序列化字段名与语义，再补组件或勾选/填写字段。**若本房间缺少对应 Feature 脚本，需从其他房间复制到 `Assets/Level{N}/Script/Features/` 并改命名空间时，优先从 `Level44` 获取**（`Level44` 通常含较新功能与修复，如 `CabinetFeature.doorField`、`DragEffectFeature` 的 `Particle2DUGUI` 分支等）；仅当 `Level44` 不存在该脚本时，才回退到 `Level35` 等房间。
 4. 合并所有命中产物，应用规则卡里的「组合与冲突」小节（如 `通用_拆袋 + 通用_吃` 必须同时保留 `FoodComponent` 的 `Pack` 与 `UnwrapFeature`；`通用_收纳 + 通用_堆叠` 容器优先；`通用_喝 + 特殊_液体混合` 强制 `cup` 结构；`通用_染发` 覆盖普通拖拽粒子参数）。
 5. 回填 `plan.json` 的功能字段（字段说明见 [references/base/plan-fields.md](references/base/plan-fields.md)），并把命中的规则 id 写入本行 `matchedRules`。
 6. 需要产出物品 PRD id 的规则（`unwrap` 的 `clickUnwrapItemId`、`click-spawn` 的 `clickSpawnItemId`）若用户未给出 id，**先使用 AskUserQuestion/对话询问，禁止猜测或留空直接生成**。

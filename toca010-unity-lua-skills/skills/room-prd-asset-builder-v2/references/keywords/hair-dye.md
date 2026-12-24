@@ -13,7 +13,7 @@
 |---|---|
 | `dragParticle` | 必须填实际 `ITEM_xxx` 料流粒子（不要取 `NPC_HairColor`）：44_88~93/95 为 `ITEM_Cream`，44_94 为 `ITEM_SerumDrips`；由 `EnsureDragEffect` 实例化到根节点下并挂 `DragEffectFeature`，粒子默认 `active=false` |
 | `dragParticleSound` | 拖拽循环音效；留空时生成器默认 `object_oil_pour_loop` |
-| `hairDyeColor` | 只在 `commonRule` 含 `通用_染发` 时填写：按物品美术主色/液体颜色填 `#RRGGBB`（Alpha 恒为 1；min 色由生成器按 0.68 倍计算），如 44_88 填 `#40C0D0`；也可以留空沿用料流粒子默认颜色。它同时作为 NPC 头发染色和料流粒子颜色来源（`HairDyeFeature` 运行时读粒子 `main.startColor.colorMax`）。模型按各物品美术主色分别填写（44_88 青、44_89 浅蓝、44_90 米棕、44_91 淡黄、44_92~95 粉系） |
+| `hairDyeColor` | 只在 `commonRule` 含 `通用_染发` 时填写：允许读取物品对应贴图获取颜色，取**图片中颜色面积最宽的颜色**，填 `#RRGGBB`（Alpha 恒为 1；min 色由生成器按 0.68 倍计算），如 44_88 填 `#40C0D0`；也可以留空沿用料流粒子默认颜色。它同时作为 NPC 头发染色和料流粒子颜色来源（`HairDyeFeature` 运行时读粒子 `main.startColor.colorMax`）。 |
 
 ## 生成器自动部分（`EnsureHairDye`）
 
@@ -23,7 +23,7 @@
 |---|---|
 | 房间 Feature 副本 | `Assets/Level{N}/Script/Features/HairDyeFeature.cs`，命名空间 `Level{N}.Features`；从 `Assets/Level44/Script/Features/HairDyeFeature.cs` 复制并改命名空间，禁止引用其他房间组件；挂**物品根节点**，通过 `IDragItemBeginDragHandler` / `IDragItemBeforeEndDragHandler` 接收回调 |
 | 料流粒子 | 取实际的 `ITEM_xxx` 料流粒子（不要取 `NPC_HairColor`）：44_88~93/95 为 `ITEM_Cream`，44_94 为 `ITEM_SerumDrips`；由 `dragParticle` 交 `EnsureDragEffect` 实例化到根节点下并挂 `DragEffectFeature`，粒子默认 `active=false` |
-| `DragEffectFeature` | `rotationTarget = icon`、`dragRotationZ = -135`（按美术倾倒方向可改成正角度）、`rotationDuration = 0.2`、`effectRoot = 料流粒子节点`、`effectStopMode = Default(2)`、`loopSound = object_oil_pour_loop` |
+| `DragEffectFeature` | `rotationTarget = icon`、`dragRotationZ = -45`（**`通用_旋转角度04_洗护品` 只能取 `45` 或 `-45`**，按美术倾倒方向选正负，禁止填 `-135` 等其他角度）、`rotationDuration = 0.2`、`effectRoot = 料流粒子节点`、`effectStopMode = Default(2)`、`loopSound = object_oil_pour_loop` |
 | 料流粒子节点几何 | 挂在根节点下、不随 `icon` 旋转；倾倒后出料口在右下方。参考 35_2105（根 129×222 → `anchoredPosition(81, -93)`、`sizeDelta(172, 121)`），按比例换算：`anchoredPosition = (0.628w, -0.419h)`、`sizeDelta = (1.333w, 0.545h)`，`anchor/pivot` 居中 |
 | `hairDyeArea` | 料流粒子节点下的子节点（Layer `5`，只带 `RectTransform`），`pivot = (0.5, 1)`、`anchoredPosition = (0, 0)`、`sizeDelta = (0.279w, 0.541h)`，表示从出料口向下延伸的料流范围；`HairDyeFeature.flowArea` 指向它（留空时按子节点名 `hairDyeArea` 查找）；不在预制件中挂碰撞体或图片 |
 | 染发颜色 | 取自 plan 的 `hairDyeColor`（空串保留粒子默认色）；生成器覆盖嵌套粒子 `InitialModule.startColor.maxColor/minColor`（min = `0.68 × max`），`HairDyeFeature` 运行时读 `main.startColor.colorMax`（Alpha 置 1）；模型按各物品美术主色分别填写（44_88 青、44_89 浅蓝、44_90 米棕、44_91 淡黄、44_92~95 粉系） |
@@ -36,13 +36,13 @@
 
 - 判定条：只有同时出现 `通用_旋转角度04_洗护品` + `通用_染发` 才按本卡补齐；普通「拖拽时，触发粒子效果」且无染发规则的行只按 `drag-effect.md` 挂 `DragEffectFeature`。
 - 房间隔离：`HairDyeFeature`、`DragEffectFeature`、`DragVisualFeature` 都必须用本房间 `Assets/Level{N}/Script/Features` 副本；料流粒子引用公共 `Assets/MainApp/Effect/ParticlePrefab`（`UIPrefabs` 优先）。
-- 生成后需按美术复核：`dragRotationZ` 正负与倾倒方向、料流粒子与 `hairDyeArea` 位置/尺寸、各物品染色值 `hairDyeColor` 是否贴合、两态贴图切换时机。
+- 生成后需按美术复核：`dragRotationZ` 正负（仅允许 `45` 或 `-45`）与倾倒方向、料流粒子与 `hairDyeArea` 位置/尺寸、各物品染色值 `hairDyeColor` 是否贴合、两态贴图切换时机。
 
 ## 组合与冲突
 
 - 常同时命中 `drag-effect`（基础粒子节点）与 `drag-visual`（两态贴图）；以本卡参数覆盖普通拖拽粒子默认值，`matchedRules` 应同时包含 `hair-dye`（及实际的 `drag-effect`/`drag-visual`）。
 - `particle1 = NPC_HairColor` 是 NPC 换色表现，必须跳过，取后续列的料流 `ITEM_xxx`。
-- 硬约束：染发颜色取料流粒子 `startColor.colorMax`；禁止写进 `DragItem{N}`；禁止跨房间引用 Feature。
+- 硬约束：含 `通用_旋转角度04_洗护品` 的物品**只能旋转 `45` 或 `-45`**；染发颜色取料流粒子 `startColor.colorMax`；禁止写进 `DragItem{N}`；禁止跨房间引用 Feature。
 
 ## 验收点
 
@@ -51,4 +51,4 @@
 - [ ] 有 `{编号}_1.png` 的物品已挂 `DragVisualFeature` 并回填两张贴图；单图物品未挂。
 - [ ] 粒子 `startColor` 已按 `hairDyeColor` 写入；`DragItem.canDrink=0` 且拿放音效正确。
 - [ ] 本房间 Feature 副本齐全；无跨房间引用。
-- [ ] 倾倒角度、粒子几何、染色值已列入人工复核项。
+- [ ] `dragRotationZ` 为 `45` 或 `-45`；倾倒角度、粒子几何、染色值已列入人工复核项。

@@ -29,7 +29,11 @@
 | `spawnLocalPosition` | 相对源物品根节点的生成位置，生成器占位 `(0, icon 高 × 0.3, 0)`，需按美术微调 |
 | `registerOnSpawn` / `disableNestedItemPhysics` | 生成后是否登记房间物品列表 / 是否禁用生成物子物品物理；默认 `true` / `false` |
 | `spawnSound` | 生成音效，默认 `object_new_bling` |
-| 行为 | `OnCSCall` 忽略侧栏、关闭小箱；异步从 `level{N}/level{N}_items.unity3d` 加载 `spawnItemId`，在源物品下按 `spawnLocalPosition` 实例化后挂到 `controller.cont` 交给物理下落，初始化 `data`/控制器/光照/刚体并 `SaveData`；源物品**保留不删除**；`OnDisable` 作废未完成的异步加载请求；不占存档位 |
+| `spawnEffect` | 可选源物品即时生成特效；支持子节点或粒子预制体（兼容 `UIParticle`、`Particle2DUGUI`、`ParticleSystem`）。若已配置 `newItemEffect` 且不希望源物品重复播同一粒子，可置空（如 `44_122`、`44_70`） |
+| `newItemEffect` | 可选新物品出现粒子 Transform 或预制体（常用 `Assets/MainApp/Effect/ParticlePrefab/UIPrefabs/ITEM_NewItem.prefab`），挂源物品根节点下、位置/旋转/缩放归零、默认 `active=false`；因源物品需无限复用，运行时**克隆**到新生成 `DragItem` 的局部原点 `(0,0,0)`，由新物品协程延迟播放并在播完后销毁 |
+| `newItemEffectDelay` | `newItemEffect` 与 `newItemSound` 的延迟时间（秒），默认 `0.3`；若需随生成立即播放可设为 `0`（如 `44_122`、`44_70`） |
+| `newItemSound` | 新物品出现音效，默认**留空**（避免与 `spawnSound` 的 `object_new_bling` 重复播放） |
+| 行为 | `OnCSCall` 忽略侧栏、关闭小箱；异步从 `level{N}/level{N}_items.unity3d` 加载 `spawnItemId`，在源物品下按 `spawnLocalPosition` 实例化后挂到 `controller.cont` 交给物理下落，初始化 `data`/控制器/光照/刚体并 `SaveData`；随后克隆 `newItemEffect`（先隐藏）到新物品下并由新物品启动协程延迟播 `newItemSound` + `newItemEffect`（播完销毁）；源物品**保留不删除**；`OnDisable` 作废未完成的异步加载请求；不占存档位 |
 
 ## 人工补齐
 
@@ -47,6 +51,7 @@
 
 - [ ] `matchedRules` 含 `click-spawn`；`clickSpawnItemId` 已由用户确认并填写。
 - [ ] 根节点有 `btn1` 与 `ClickSpawnFeature`，`spawnItemId`/`spawnButton` 已回填。
+- [ ] 若需新物品出现特效，已绑定 `newItemEffect`（如隐藏的 `ITEM_NewItem`）；确认未与 `spawnEffect`/`spawnSound` 重复配置，并按需设置 `newItemEffectDelay`（如 `0` 或 `0.3`）。
 - [ ] 产出物品预制件存在。
 - [ ] 本房间 Feature 副本存在，无跨房间引用。
 - [ ] `spawnLocalPosition`、`btn1` 范围已列入人工待补清单。
