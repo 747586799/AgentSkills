@@ -56,7 +56,11 @@ python3 .trae/skills/smallbox-item-arranger/scripts/arrange_smallbox.py \
 
 - 普通物品节点名：`{房间}_{PRD编号}`（如 `35_1046`）；已有变体节点（`35_1062_1` 等）按名字前缀匹配后一起参与排布。
 - 穿戴/资源名物品（编号非数字开头）：节点名取资源名，`glass_` 归一为 `glasses_`（`glass_24` → `glasses_24`），不生成房间预制件。
-- 数量取 PRD 行「开箱后房间内道具的数量」`count`（至少 1）；已有节点数量不足才补建，多出的旧节点不自动删除。新建节点沿用基础名（与现有同名重复占位一致），避免运行时按名加载不到对应预制件。`pos` 下写的是空占位节点（只有 RectTransform），不是预制件实例。
+- 数量取 PRD 行「开箱后房间内道具的数量」`count`（至少 1）；已有节点数量不足才补建，多出的旧节点不自动删除。`pos` 下写的是空占位节点（只有 RectTransform），不是预制件实例。
+- **数量 > 1 时的变体判断与分配**：
+  - 扫描房间 `Item`/`Item2`/`Furniture`/`Furniture2` 下是否存在 `{base}.prefab` 与 `{base}_{数字}.prefab`（穿戴资源名物品视为无变体）。
+  - **有变体**（变体数 > 1）：按变体顺序（基础名、`_1`、`_2`…）**平均分配**总数量（无法整除时余数依次分给排在前面的变体，并在 `warnings` 中提示）。已有节点保留不删，只按各变体缺口补建缺失数量；若已有节点总数已满足需求但分布不均，会在 `warnings` 中提醒。
+  - **无变体**（变体数 ≤ 1）：按正常流程沿用基础名补建摆放，**并在返回结果中通知用户**（写入报告 `noVariantNotices`、`warnings` 及控制台提示）。
 
 ### 2. 图片宽高解析（只取宽高）
 
@@ -109,4 +113,4 @@ if y - itemHeight / 2 < containerBottom:
 
 ## 返回结果
 
-控制台与 `--report` JSON 输出每箱的 `placed`（节点、图片宽高、`x/y`、实际 `exposedPx`、`action=created/moved`）、`skipped`（原因，含“比盒子宽，暂不放入”、区域未映射、缺图/缺预制件）和 `warnings`。有跳过项时会汇总提醒数量。
+控制台与 `--report` JSON 输出每箱的 `placed`（节点、图片宽高、`x/y`、实际 `exposedPx`、`action=created/moved`）、`skipped`（原因，含“比盒子宽，暂不放入”、区域未映射、缺图/缺预制件）、`noVariantNotices`（数量 > 1 但未检测到变体的物品提醒）和 `warnings`。有跳过项或无变体多数量物品时，必须在最终回复中明确告知用户。

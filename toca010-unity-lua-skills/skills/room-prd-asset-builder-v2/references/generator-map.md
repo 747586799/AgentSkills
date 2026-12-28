@@ -36,7 +36,7 @@
 | `keywords/btn-flip.md`（`btnFlip`） | `EnsureBtnFlip` |
 | `keywords/flotation.md`（PRD「浮沉」→ 根节点 `DragToolFlotage` + `density`；`specialRule` 含 `特殊_脱离水域` 时 `dragInWater=false`，其余 `true`；`NA`/空不挂） | `EnsureFlotation`（读 `floatState`/`density`/`dragInWater`；`plan_assets.py` 自动输出 `floatState`/`density`/`dragInWater`） |
 | `keywords/smallbox-resource.md`（小箱资源名物品不建预制件） | `plan_assets.py` 输出 `creationMode`/`prefabName`；`RoomPrdPrefabGenerator.Generate` 对 `prefabName` 不以 `{房间}_` 开头跳过；`NewUIController.InitBox` 回退 `yifu`（`toolcloth.prefab`）生成 `DragCloth` |
-| `base/furniture-base.md` / `base/item-base.md` 贴图与根几何 | `ApplyArt` |
+| `base/furniture-base.md` / `base/item-base.md` 贴图与根几何（含 `Top` 家具 `icon`/`outline` 及跟随节点上移 `42px`） | `ApplyArt` + `CreateBaseInstance` + `GetIconOffset` |
 | `base/furniture-base.md` 家具基础/`UGUIDrag`/`DragItem` 字段、`data.name`/`type`/`isFixed`/`canHand` | `ApplyFurniture` / `ApplyItem` / `ApplyDragTrigger` |
 | `base/item-base.md` `triggerType` 规则（Point/Range、`triggerPos`/`triggerRange`/`dragOffset`） | `ApplyDragTrigger` → `ApplyItemDragTrigger`（在所有 `Ensure*` 之后调用，按最终组件判定） |
 | `base/furniture-base.md` / `base/item-base.md` collider 与 `isContainer` | `ApplyFurnitureStructure` + `CreateAutoCollider` |

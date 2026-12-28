@@ -548,19 +548,38 @@ class ImageResolver:
         hits = self._texture_index.get(stem + '.png')
         return hits[0] if hits else None
 
-    def _find_prefab(self, node_name, base):
-        dirs = [
+    def _prefab_dirs(self):
+        return [
             os.path.join(self.assets, f'Level{self.room}', 'Item'),
             os.path.join(self.assets, f'Level{self.room}', 'Item2'),
             os.path.join(self.assets, f'Level{self.room}', 'Furniture'),
             os.path.join(self.assets, f'Level{self.room}', 'Furniture2'),
         ]
+
+    def _find_prefab(self, node_name, base):
+        dirs = self._prefab_dirs()
         for name in (node_name, base):
             for folder in dirs:
                 p = os.path.join(folder, name + '.prefab')
                 if os.path.isfile(p):
                     return p
         return None
+
+    def find_variants(self, base):
+        """返回房间内 {base}.prefab 及 {base}_{数字}.prefab 的变体名列表，按基础名在前、编号升序排列。"""
+        pattern = re.compile(rf'^{re.escape(base)}(?:_(\d+))?\.prefab$')
+        found = {}
+        for folder in self._prefab_dirs():
+            if not os.path.isdir(folder):
+                continue
+            for fn in os.listdir(folder):
+                m = pattern.match(fn)
+                if not m:
+                    continue
+                stem = fn[:-len('.prefab')]
+                order = int(m.group(1)) if m.group(1) is not None else -1
+                found.setdefault(stem, order)
+        return [stem for stem, _ in sorted(found.items(), key=lambda kv: (kv[1], kv[0]))]
 
     def resource_image(self, base):
         if '_' not in base:
@@ -741,6 +760,64 @@ def discover_boxes(assets, room):
 
 def node_matches(name, base):
     return name == base or name.startswith(base + '_')
+
+
+def allocate_variant_jobs(base, quantity, existing_names, variants):
+    """按变体平均分配待新建节点名。
+
+    返回 (new_node_names, warnings, no_variant_notice)：
+    - quantity <= 1：沿用基础名补齐，不做变体判断。
+    - quantity > 1 且 len(variants) > 1：按变体平均分配目标总数（余数依次分给排在前面的变体），
+      已有节点保留不删，只补齐缺失的变体数量。
+    - quantity > 1 且无变体（len(variants) <= 1）：按基础名正常补齐，并返回 no_variant_notice 通知用户。
+    """
+    total_need = max(0, quantity - len(existing_names))
+    if quantity <= 1:
+        return [base] * total_need, [], None
+
+    if len(variants) <= 1:
+        notice = f'{base} 数量为 {quantity} 但未检测到变体，已按基础名 {base} 摆放，请确认。'
+        return [base] * total_need, [notice], {
+            'node': base,
+            'quantity': quantity,
+            'reason': notice,
+        }
+
+    warnings = []
+    k = len(variants)
+    q, rem = divmod(quantity, k)
+    want = {v: q + (1 if i < rem else 0) for i, v in enumerate(variants)}
+    if rem != 0:
+        dist = ', '.join(f'{v}×{want[v]}' for v in variants if want[v] > 0)
+        warnings.append(f'{base} 共 {quantity} 个，{k} 种变体无法完全均分，已按 {dist} 分配')
+
+    existing_counts = {}
+    for nm in existing_names:
+        existing_counts[nm] = existing_counts.get(nm, 0) + 1
+
+    if total_need == 0:
+        actual = {v: existing_counts.get(v, 0) for v in variants}
+        if actual != want:
+            act_str = ', '.join(f'{v}×{actual[v]}' for v in variants)
+            want_str = ', '.join(f'{v}×{want[v]}' for v in variants)
+            warnings.append(
+                f'{base} 已有 {len(existing_names)} 个节点（已满足需求 {quantity}），'
+                f'但变体分布不均：当前 {act_str}，均分目标为 {want_str}')
+        return [], warnings, None
+
+    deficits = {v: max(0, want[v] - existing_counts.get(v, 0)) for v in variants}
+    new_names = []
+    for _ in range(total_need):
+        # 优先补缺口最大的变体，缺口相同时按变体顺序（基础名、_1、_2...）
+        candidates = [v for v in variants if deficits[v] > 0]
+        if candidates:
+            pick = max(candidates, key=lambda v: (deficits[v], -variants.index(v)))
+            deficits[pick] -= 1
+        else:
+            pick = min(variants, key=lambda v: (existing_counts.get(v, 0), variants.index(v)))
+        existing_counts[pick] = existing_counts.get(pick, 0) + 1
+        new_names.append(pick)
+    return new_names, warnings, None
 
 
 def normalize_input_id(raw, room):
@@ -939,6 +1016,7 @@ def main():
 
     resolver = ImageResolver(args.assets, room)
     report = {'room': room, 'dryRun': bool(args.dry_run), 'boxes': {}, 'skipped': [], 'warnings': [],
+              'noVariantNotices': [],
               'areaBox': {str(k): v['name'] for k, v in sorted(area_box_map.items())}}
     report['skipped'].extend(pre_skips)
     # box name -> {'jobs': [job], 'prefab': Prefab, ...}
@@ -1002,10 +1080,17 @@ def main():
                 f"{target['base']} 按区域「{target['area'] or '空'}」应放入 {target_box['name']}，"
                 f"但 {', '.join(other_boxes)} 也存在同名节点；已在 {target_box['name']} 新建，"
                 f"旧箱节点未自动删除，请确认是否需要清理")
-        need = max(0, target['quantity'] - len(existing))
-        for _ in range(need):
-            # 重复节点沿用基础名，避免运行时按不存在的 _N 名称加载失败
-            add_job(target_box, target, target['base'], True, None)
+        variants = [] if target['is_resource'] else resolver.find_variants(target['base'])
+        existing_names = [c['name'] for c in existing]
+        new_names, alloc_warnings, no_variant_notice = allocate_variant_jobs(
+            target['base'], target['quantity'], existing_names, variants)
+        report['warnings'].extend(alloc_warnings)
+        if no_variant_notice is not None:
+            no_variant_notice['id'] = target['id']
+            no_variant_notice['box'] = target_box['name']
+            report['noVariantNotices'].append(no_variant_notice)
+        for vname in new_names:
+            add_job(target_box, target, vname, True, None)
 
     if not box_jobs:
         report['warnings'].append('没有需要摆放的物品')
@@ -1115,6 +1200,9 @@ def main():
         print(f"{tag} ! 跳过 {s['node']}: {s['reason']}")
     for w in report['warnings']:
         print(f'{tag} 提示：{w}')
+    if report['noVariantNotices']:
+        nodes = '、'.join(f"{n['node']}×{n['quantity']}" for n in report['noVariantNotices'])
+        print(f"{tag} 注意：以下物品数量大于 1 但无变体，已按基础名摆放：{nodes}")
     if report['skipped']:
         print(f"{tag} 共 {len(report['skipped'])} 个物品未放入，请留意上方提醒。")
     total_placed = sum(len(br['placed']) for br in report['boxes'].values())

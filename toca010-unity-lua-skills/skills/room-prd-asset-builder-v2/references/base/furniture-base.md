@@ -18,7 +18,7 @@
 | 放置位置 `type` | root / icon / outline 几何 |
 |---|---|
 | `Floor` | root 是**底部交互薄条**——宽=美术宽、高默认 40（扁平美术取美术高）；`icon`、`outline` 用美术尺寸并底边对齐 root，`anchoredY = (美术高 - root高) / 2` |
-| `Top` | root 与 icon 均为美术尺寸，icon 居中 `(0,0)`（`ApplyArt` 不加偏移；35 老件里的 `+42` 是美术原始对齐值，新生成统一 0） |
+| `Top` | root 与 icon 均为美术尺寸，icon / outline 默认上移 `42` 像素，基础位置为 `(0, 42)`（`ApplyArt` 写入；其余需要对齐位置的子节点如 `btn1`/`open`/`collider_N`/`cabinet`/`drawer`/交互区等也随 `icon` 基础位置同步偏移，而非 `(0,0)`） |
 | `Wall` / `Carpet` | root 与 icon 均为美术尺寸，icon 居中 `(0,0)` |
 
 - `triggerRange`：家具与物品都由生成器按 `ApplyArt` 之后的 root 尺寸 × `UGUIDrag.UILossyScale` 重算（家具还写 `triggerPos`/`rayCastMask=ColiiderLayer(7)`/`sendHoverEvent`）；基层 Floor 家具的悬停判定就是那条底部薄带，与 `35_1032` 等一致。

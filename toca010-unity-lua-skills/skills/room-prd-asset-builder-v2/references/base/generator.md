@@ -24,7 +24,7 @@ python3 scripts/plan_assets.py \
 - **物品（kind=item）**：`RectTransform + CanvasRenderer + Image + Rigidbody2D + BoxCollider2D + UGUIDrag + DragItem{N}`；`DragItem{N}` 缺失时告警并回落基类 `DragItem`。默认 `ColLayers="0,3,4"`、`canHand`、`canDrink`（按 `drink`）、`pickSound`/`dropSound`、`direct`、`data.from="default"`/`data.floor=1`；`UGUIDrag` 默认 `rayCastMask=33`、`dragOffset=(0,60)`、`isDragOriginPoint=true`、`sendHoverEvent=true`、`dragChangeScale=0`。
 - **家具（kind=furniture）**：`RectTransform + CanvasRenderer + Image + UGUIDrag + DragFurniture{N}`；`DragFurniture{N}` 缺失时告警并回落基类 `DragFurniture`；绑定 `drag`/`outline` 引用，默认 `data.from="default"`/`data.floor=1`；`UGUIDrag` 默认 `dragOffset=(0,0)`、`dragChangeScale=1`、`isDragOriginPoint=false`、`dragOnPointerDown=true`。
 - **基础子节点**：根层 `5`，根 `Image` 透明（alpha=0、raycastTarget=1）；`outline`（`Image + MyOutline` + `outline.mat`、raycastTarget=0、默认隐藏）与 `icon`（Image、raycastTarget=1）。
-- **贴图与几何**：有 `{编号}.png`（或复用 `artName`）时把根/icon/outline 设为该贴图并按贴图尺寸；无贴图时先按 `100×100` 空壳构建并告警，后续人工补美术；家具 Floor/Wall/Top/Carpet 的根/icon 几何仍由 `ApplyArt` 统一写入。
+- **贴图与几何**：有 `{编号}.png`（或复用 `artName`）时把根/icon/outline 设为该贴图并按贴图尺寸；无贴图时先按 `100×100` 空壳构建并告警，后续人工补美术；家具 Floor/Wall/Top/Carpet 的根/icon 几何仍由 `ApplyArt` 统一写入（`Top` 家具的 `icon`/`outline` 默认基础位置为 `(0, 42)`，其余需要对齐位置的子节点同步跟随）。
 - **目标预制件已存在时一律跳过生成**：不删除、不覆盖、不改名、不改字段；只有用户明确说「重新生成 / 覆盖 / 删除重建」时才允许替换，并且先列出受影响文件清单再执行。
 
 ## 3. 在 Unity 里生成预制件（写操作，仅明确要求时执行）
