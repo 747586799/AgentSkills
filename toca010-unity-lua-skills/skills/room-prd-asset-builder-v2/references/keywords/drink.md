@@ -51,7 +51,18 @@
 
 PRD `specialRule` 含 `特殊_液体混合`（如 32/33 饮品、47~51/53 玻璃杯）表示饮品要能承接其他容器倒入并混色，**必须按 `cup` 结构生成**（`water` + `receiveWater` + `WaterCupFeature`，参考 `35_3086`）；模型在 plan 应填 `drinkKind=cup`，留空时生成器也会按该规则兜底为 `cup`。
 
-### 特殊_雪顶/纹理液体
+### 特殊_液体混合 + 特殊_雪顶/纹理液体（按 `43_25` 处理）
+
+当 PRD `specialRule` **同时**包含 `特殊_液体混合` 与 `特殊_雪顶/纹理液体`（如 `43_25`、`46_1010`）时，**不设 `snowTopLiquid=true`**，改为按 `43_25` 的三图可混合模式装配：
+
+- 贴图与节点层级（从下到上）：`outline` → `water`（`{编号}_2.png`，初始 `alpha=0`，可混合液体层，`raycastTarget=false`）→ `icon`（`{编号}_1.png`，空杯外观，初始 `Image.enabled=false`）→ `drink` → `initialDrink`（`{编号}.png`，初始雪顶/纹理满杯图，初始 `Image.enabled=true`、`alpha=1`，`raycastTarget=false`）→ `receiveWater`（Layer `5` + `BoxCollider2D isTrigger=1`）。
+- 组件字段：`WaterCupFeature` 置 `snowTopLiquid=false`，并绑定 `initialDrink`、`body`（`icon`）、`outline` 与 `initialDrinkColor`（初始雪顶/纹理饮品色，用于倒出与首次混色）。
+- 运行时行为：
+  1. 初始显示 `initialDrink`；`HasLiquid=true`，可饮用、可倒出（取 `initialDrinkColor`）；
+  2. 初始态（`initialDrink` 显示期间）**不能接收其他液体或接水**（`TryReceiveLiquid`/`TryStartFill` 返回 `false`）；倒空/喝完后关闭 `initialDrink`、启用 `icon`（空杯），同步 `outline` 的 sprite/size/position 到 `icon`，之后作为普通空杯可接水、可倒入并混色写入 `water`；
+  3. 读档若存在有效 `statuses[0]` 颜色串，则关闭 `initialDrink` 并按普通可混合杯恢复 `icon` + `water`。
+
+### 特殊_雪顶/纹理液体（仅含雪顶、不含 `特殊_液体混合`）
 
 `特殊_雪顶/纹理液体`（带雪顶，或内里有纹理/配料的液体，如 32 饮品1、33 饮品2）：项目没有独立雪顶层/染色层实现，外观仍按 35_1066 的做法把整杯图（含奶油/雪顶/纹理/配料）放进 `water`、空杯图放进 `icon`；这类液体**不参与普通液体混合**，互相倒水按以下规则处理：
 
@@ -103,7 +114,8 @@ PRD `specialRule` 含 `特殊_液体混合`（如 32/33 饮品、47~51/53 玻璃
 ## 组合与冲突
 
 - `通用_喝 + 特殊_液体混合` → 必须 `cup`（`receiveWater` + `WaterCupFeature`）。
-- `通用_喝 + 特殊_雪顶/纹理液体` → 仍按 `water`/`icon` 两图做法 + `snowTopLiquid=true`；不参与普通混色。
+- `通用_喝 + 特殊_液体混合 + 特殊_雪顶/纹理液体` → 按 `43_25` 三图模式处理（`initialDrink` + `icon` + `water` + `receiveWater`、`snowTopLiquid=false`），首次倒空/接水后切换为空杯 + 可混合液体层。
+- `通用_喝 + 特殊_雪顶/纹理液体`（不含 `特殊_液体混合`） → 仍按 `water`/`icon` 两图做法 + `snowTopLiquid=true`；不参与普通混色。
 - 与 `通用_拆袋` 并存的包装物本身是食物时按 `food.md` 处理包装；产出内容物若带 `通用_喝`，在产出物品自己的行按其规则生成。
 - 饮品物品的 `triggerType` 在阶段 5 按最终组件重算为 `Range`（根尺寸 × 0.00244），见 `references/base/item-base.md`。
 

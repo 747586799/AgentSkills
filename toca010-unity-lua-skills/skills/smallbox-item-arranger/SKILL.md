@@ -73,25 +73,22 @@ python3 .trae/skills/smallbox-item-arranger/scripts/arrange_smallbox.py \
 找不到穿戴目录图时不回退到房间 `Texture*` 查找，直接跳过该物品并在结果 `skipped` 与提示中提醒用户（如 `clothes_264/348/359`）。
 找不到图片或预制件时不摆放，并写入结果提醒。
 
-### 3. 纵向 y：露出 2/3 + 最低露出像素 + 不超出箱底
+### 3. 纵向 y：露出 2/3 + 最低露出像素 + 不超出箱底（对齐物品真实 pivot）
 
-占位节点的锚点/轴心统一为中心 `(0.5, 0.5)`，尺寸写入图片宽高（运行时只复制 `localPosition/localScale/localEulerAngles`，占位节点 `sizeDelta` 仅影响编辑器占位显示）。
-物品局部坐标以 `container` 中心为原点：
+占位节点的锚点统一为中心 `(0.5, 0.5)`，**轴心 `pivot` 与目标物品根节点保持一致**（普通/穿戴物品为 `(0.5, 0.5)`，`FoodComponent` 食物物品为 `(0.5, 0)`），尺寸写入图片宽高（运行时只复制 `localPosition/localScale/localEulerAngles`，占位节点 `sizeDelta` 仅影响编辑器占位显示）。
+若 `container` 与 `pos` 共用同一父节点，纵向边界（及横向中心偏移）会按 `anchoredPosition` 与 `localScale` 折算到 `pos` 局部空间：
 
 ```
-containerTop    = (1 - container.pivot.y) * container.sizeDelta.y
-containerBottom = -container.pivot.y * container.sizeDelta.y
+containerTop    = (c_pos.y + (1 - c.pivot.y) * c.height * c_scale.y - p_pos.y) / p_scale.y
+containerBottom = (c_pos.y - c.pivot.y * c.height * c_scale.y - p_pos.y) / p_scale.y
 
 exposed = min(itemHeight, max(itemHeight * 2 / 3, minExposedPx))
-y = containerTop + exposed - itemHeight / 2
-
-// 如果物品底部超出 container 底部，整体往上移
-if y - itemHeight / 2 < containerBottom:
-    y = containerBottom + itemHeight / 2
+itemBottom = max(containerBottom, containerTop + exposed - itemHeight)
+y = itemBottom + itemPivotY * itemHeight
 ```
 
 - 正常露出物品高度的 `2/3`；`--exposed-px` 是最低露出像素（默认 100），物品高度小于该值时全部露出。
-- 实际露出像素 `exposedPx = (y + itemHeight / 2) - containerTop`，结果写入报告。
+- 实际露出像素 `exposedPx = (itemBottom + itemHeight) - containerTop`，结果写入报告。
 
 ### 4. 横向 x：不越界、尽量平均
 
@@ -103,6 +100,14 @@ if y - itemHeight / 2 < containerBottom:
 - **比盒子宽**（`图片宽 × 节点缩放 > container 宽`）：暂不放入/不调整，记录到 `skipped` 并在返回结果中提醒。
 
 物品显示宽高 = 图片宽高 × 已有占位节点 `localScale` 绝对值（新建节点为 `1,1,1`）。
+
+### 4.5 细长类物品旋转 90°
+
+- 满足以下任一条件时，占位节点在放置时需要**绕 Z 轴旋转 90°**（`m_LocalRotation: {x: 0, y: 0, z: 0.7071068, w: 0.7071068}`、`m_LocalEulerAnglesHint: {x: 0, y: 0, z: 90}`）：
+  1. PRD「程序_通用规则」包含 `通用_旋转角度03_细长类`（JSON 输入对应字段 `commonRule`）。
+  2. 对应物品预制体上挂有 `LongItemFeature`（或文件名以 `LongItemFeature.cs` 结尾的同类组件，如 `RoomLongItemFeature`）。
+- 旋转 90° 时，**排布计算的宽高对调**：`显示宽 = 原图高 × |scaleY|`、`显示高 = 原图宽 × |scaleX|`；有效轴心按逆时针 90° 映射（`eff_pivot = (1 - pivot.y, pivot.x)`）参与 `x/y` 与露高/越界计算。
+- 预制件占位节点的 `m_SizeDelta` 与 `m_Pivot` 仍保持原图宽高与物品真实轴心，旋转只体现在 `m_LocalRotation` 与 `m_LocalEulerAnglesHint`。
 
 ### 5. 写回预制件
 

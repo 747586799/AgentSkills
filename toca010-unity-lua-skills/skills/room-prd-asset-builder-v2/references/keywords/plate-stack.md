@@ -27,12 +27,14 @@
 
 ## 组合与冲突
 
+- **`通用_堆叠` + `特殊_堆叠_盘子`（参考 `44_167`）**：物品同时存在这两个规则且无 `通用_收纳` 时，**只需按 `plate-stack` 执行**（`plan.stack=false`、`matchedRules` 仅记 `plate-stack`、不额外生成 `collider_1`），因为 `plate-stack` 的 `collider`（Layer 7、`colLayer=3`、`isAdsorption=1`、`checkWidth=1`、`stackMutexGroup="plate"`）既支持盘子叠放，也支持在空盘面上放置普通物品。
 - 若盘子同时有 `FoodComponent`（`通用_吃`/`通用_食物堆叠`），同时命中 `food.md` 与 `plate-stack.md`；`triggerType` 在阶段 5 按最终组件重算为食物 `Range`。
 - 硬约束：盘子靠该 collider 互相叠放，盘面上放东西会挂到盘子 collider 下随盘子移动，禁止另外手写一套互斥逻辑。
 
 ## 验收点
 
-- [ ] `matchedRules` 含 `plate-stack`；根节点 `DragItem.stackMutexGroup="plate"`，`ColLayers` 含 `0,3,4`。
+- [ ] `matchedRules` 含 `plate-stack`；同时有 `通用_堆叠`（无 `通用_收纳`）时不记 `storage-stack`、`plan.stack=false`、无多余 `collider_1`。
+- [ ] 根节点 `DragItem.stackMutexGroup="plate"`，`ColLayers` 含 `0,3,4`。
 - [ ] 根下有 `collider` 子节点（Layer 7、`BoxCollider2D` 覆盖盘面、isTrigger=1）与 `Collider2DTool{N}`（`colLayer=3`、`isAdsorption=1`、`isContainer=0`、`checkWidth=1`、`stackMutexGroup=plate`）。
 - [ ] `collider` RectTransform 为 `w+1 × 10 @ y≈-0.105h` 的基准条。
 - [ ] 若同时是食物，`triggerType=Range`；否则 `Point`。

@@ -24,6 +24,7 @@
 - 防御性清理所有已有 `collider_*`（家具同时删掉名字含 `hookup` 的挂点）。
 - `commonRule` 含 `通用_堆叠` 时建一个默认 `collider_1`：`RectTransform` + `BoxCollider2D` 尺寸 = 根节点、Layer `7`、`Collider2DTool{房间}` 的 `colLayer=4`、`isAdsorption=1`；按时含 `通用_收纳` 自动把 `isContainer` 设为 `1`，否则 `0`。
 - **物品**仅含 `通用_收纳_敞口/封口` 而不堆叠时，建一个默认 `collider` 容器：同上尺寸占位，Layer `7`、`colLayer=4`、`isContainer=1`、`isAdsorption=0`。
+- **`通用_收纳_敞口` 必挂 `LongItemPlacement`**：凡 `commonRule` 含 `通用_收纳_敞口` 的对象，都必须在 `collider` 上添加公共层 `LongItemPlacement` 并勾选 `LongItemContainer = 1`（`plan.longItemContainer=true`；`IsKeepVerticalItem` 仅在明确需要细长物保持竖直时才勾选，见 `placement-filter.md`）。
 - 它不含 `size` 子节点、也不按美术分层；旧 `collider_*` / `hookup` 会被清理。
 
 ## 仍需人工
@@ -34,6 +35,7 @@
 
 ## 组合与冲突
 
+- **`通用_堆叠` + `特殊_堆叠_盘子`（参考 `44_167`）**：物品（`kind=item`）同时存在 `通用_堆叠` 与 `特殊_堆叠_盘子`（且无 `通用_收纳`）时，**不命中 `storage-stack`**，仅按 `plate-stack` 执行（`plan.stack=false`、生成器跳过 `collider_1`），由 `plate-stack` 的 `collider` 同时承担叠盘子与放物品。
 - `通用_收纳` + `通用_堆叠`：同一个 collider 命中容器优先（`isContainer=1`，即使也勾 `isAdsorption`）。
 - 物品收纳容器 + 白名单/细长物容器：在 `collider`/`collider_1` 上额外挂 `PlacementTargetFilter` / `LongItemPlacement`，见 `placement-filter.md`；`longItemContainer` 的容器 `collider` 仍按容器规则配置。
 - 柜门/抽屉开合的 `storage/collider` 固定 `isPutIn=1`，不与普通台面混用。
@@ -41,5 +43,6 @@
 ## 验收点（写入 `matchedRules` 后可核对）
 
 - [ ] `通用_收纳` 命中时，生成的容器 `collider`（或 `collider_1`）`isContainer=1`；仅 `通用_堆叠` 时为 `0` 且 `isAdsorption=1`、`colLayer=4`；节点 Layer 均为 `7`（`ColiiderLayer`）。
+- [ ] `通用_收纳_敞口` 命中时，`collider` 上已挂载 `LongItemPlacement` 且 `LongItemContainer=1`。
 - [ ] 无旧 `collider_*` / `hookup` 残留（从零基线/清理逻辑自动）。
 - [ ] 有 `size` 子节点的容器已核对开口宽度；需要多 collider 的家具已人工补位。

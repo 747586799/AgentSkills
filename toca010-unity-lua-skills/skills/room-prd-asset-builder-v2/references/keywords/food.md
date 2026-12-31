@@ -22,7 +22,7 @@
 | `icon` | 保留贴图但默认隐藏（`active=false`），仅作备用/兼容 `InitLayout` |
 | `Raw`（当前显示状态） | 根节点子节点；锚点底边中心 `(0.5,0)`、`pivot=(0.5,0.5)`、`anchoredPosition=(0,h/2)`、`sizeDelta=(w,h)`；`Image` 用 `{编号}.png`、`color` 白色 alpha=1、raycastTarget=0；`active=true` |
 | `Cooked` | 与 `Raw` 同尺寸同位置；`active=false`、`Image.color` alpha=0；贴图若有 `{编号}_1.png` 用之，否则复用 `{编号}.png` |
-| `RawPiece` / `CookedPiece` / `Pack` | 只有 `通用_切`/加热切片、`通用_拆袋` 等规则才需要；基础食物可不建。`通用_拆袋` 行由 `EnsureFood` 按 35_2031 建 `Pack`（`active=true`、整包图 `{编号}.png`、`sizeDelta=(根宽,根高)`），`Raw`/`Cooked` 改用 `{编号}_1.png` 的贴图尺寸且 `active=false`（拆袋点击仍由 `UnwrapFeature` 生成内容物并删除包装） |
+| `RawPiece` / `CookedPiece` / `Pack` | 只有 `通用_切`/加热切片、`通用_拆袋` 等规则才需要；基础食物可不建。`通用_切` 行在同一预制件内配置 `RawPiece`/`CookedPiece`（默认隐藏、`Image.color` 按生熟设置；若 PRD 另有切开形态独立编号如 `43_66`，完整形态 `43_65` 直接复用其贴图，切开时由 `FoodComponent.CutFood()` 切换状态节点并刷新根尺寸与 `foodCollider`，**不会销毁/生成另一个预制件**；刀具端配置见 [kitchen-knife.md](kitchen-knife.md)）。`通用_拆袋` 行由 `EnsureFood` 按 35_2031 建 `Pack`（`active=true`、整包图 `{编号}.png`、`sizeDelta=(根宽,根高)`），`Raw`/`Cooked` 改用 `{编号}_1.png` 的贴图尺寸且 `active=false`（拆袋点击仍由 `UnwrapFeature` 生成内容物并删除包装） |
 | `additive` | 空 `RectTransform`，锚点底边 `(0.5,0)`、`pivot=(0.5,0)`、`sizeDelta=(0,0)`、`anchoredPosition=(0,0)`；堆叠上去的食物会挂在这里，按底层食物 `topFoodPositionRate` 决定高度 |
 | `foodCollider` | 子节点，`BoxCollider2D`：`size=(w,h)`、`offset=(0,0)`、`isTrigger=1`、Layer 5；用于食物之间合成/堆叠命中，运行时 `RefreshFoodRootRectSize` 会按当前状态节点刷新尺寸与 offset |
 | `triggerPos` 与 `UGUIDrag` | 子节点 `triggerPos`（1×1 @ (0,0)）；`triggerType=Range`、`triggerRange=(根宽,根高)×0.00244`、`triggerPos` 指向该节点、`dragOffset=(0,50)`（由「物品 triggerType 规则」自动生成） |
@@ -36,9 +36,9 @@
 
 ## 生成器自动部分与人工项
 
-- 生成器只自动做基础食物（`Raw`/`Cooked`/`additive`/`foodCollider` + `FoodComponent`，根节点布局按上表）与 `通用_拆袋` 的 `Pack` 状态（参考 35_2031）。
+- 生成器只自动做基础食物（`Raw`/`Cooked`/`additive`/`foodCollider` + `FoodComponent`，根节点布局按上表）与 `通用_拆袋` 的 `Pack` 状态（参考 35_2031），且**颜色字段默认写白色**。
 - `通用_拆袋` 的拆袋点击由 `UnwrapFeature` 承担时无需 `FoodPackageFeature`；Pack 按钮/OpenPackage 与 `FoodPackageFeature`、加热变色、切割（`RawPiece`/`CookedPiece`，`通用_切`）、合成 `combinationList` 等扩展规则仍需按对应房间参考人工补。
-- 配色：`primaryColor`/`secondColor`/`packPrimaryColor`/`packSecondColor` 默认白色；允许读取食物对应贴图，取颜色面积最宽的颜色填写（必要时按美术微调）。
+- **取色并主动回写（必须执行）**：生成后对所有食物预制件读取贴图并回写 `primaryColor`/`secondColor`（Alpha 恒为 1）；统计像素占比时**必须过滤透明像素（`alpha <= 180`）与黑色描边/过暗像素（亮度 `< 45` 或 `max(r,g,b) < 55`）**，按色桶（如 16 阶）聚类取面积最大的颜色作为主色、与主色欧氏距离 ≥ 40 的次大聚类代表色作为副色。拆袋包装食物的 `packPrimaryColor`/`packSecondColor` 取包装贴图，`primaryColor`/`secondColor` 取对应内容物贴图（如有）。
 
 ## 组合与冲突（重点）
 

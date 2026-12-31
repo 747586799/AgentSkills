@@ -16,6 +16,7 @@
 | `flip` | 装修模式下能否翻转=Y |
 | `floatState`（PRD「浮沉」列） | `NA` / `水面` / `水中` / `沉底`；`水面`/`水中`/`沉底` 命中 `flotation`，由生成器挂 `DragToolFlotage` 并写 `density` |
 | `particle1` / `particle2` / `particle3` | 粒子列，是功能参数来源（仅当对应动作关键词命中时才提取 `ITEM_xxx`） |
+| `sound1` / `sound2`（及可选 `sound3` / `sound4` / `interactSound`） | 音效列，是功能参数来源：除基础 `pickSound`/`dropSound` 外，只要对应 Feature 命中且 PRD 上写了音效（含 `click`/`dragEffect`/`notes` 中的音效描述），必须把音效配到该 Feature 的音效字段，不得遗漏或仅留无关默认音 |
 | PRD 编号 | 非数字前缀资源名（`clothes_`/`cloth_`/`glasses_` 等）→ `creationMode=smallBoxResource` |
 | `artNote` | `artNote=复用` 且房间无 `{编号}.png` → 填 `artName` |
 
@@ -27,7 +28,8 @@
 |---|---|---|---|---|---|
 | `storage-stack` | `通用_收纳_敞口`、`通用_收纳_封口`、`通用_堆叠`、`通用_收纳` | commonRule | 无 | [storage-stack.md](storage-stack.md) | 容器/台面 `collider`/`collider_1`、`Collider2DTool{N}`、`isContainer`/`isAdsorption`、`size` |
 | `drink` | `通用_喝`；`特殊_液体混合`；`特殊_雪顶/纹理液体` | commonRule / specialRule | `kind=item` | [drink.md](drink.md) | `drink`/`water`/`receiveWater`/`icon`、`DrinkFeature`、`WaterCupFeature`、`drinkKind`/`drinkType`/`drinkColor`、`snowTopLiquid`、`afterDrinkFaces`（人工） |
-| `food` | `通用_吃`、`通用_食物堆叠`、`通用_拆袋`（食物包装行）、`通用_切` | commonRule | `kind=item` | [food.md](food.md) | `FoodComponent`、`Raw`/`Cooked`/`Pack`/`additive`/`foodCollider`、根底边 pivot、底部薄条碰撞盒、`triggerType=Range` |
+| `food` | `通用_吃`、`通用_食物堆叠`、`通用_拆袋`（食物包装行）、`通用_切` | commonRule | `kind=item` | [food.md](food.md) | `FoodComponent`、`Raw`/`Cooked`/`Pack`/`RawPiece`/`CookedPiece`/`additive`/`foodCollider`、根底边 pivot、底部薄条碰撞盒、`triggerType=Range` |
+| `kitchen-knife` | `特殊_食物切碎`、`特殊_切`、`特殊_切割`、`特殊_刀具`、拖拽切开食物（菜刀/水果刀等） | specialRule / commonRule / dragEffect / name | `kind=item` | [kitchen-knife.md](kitchen-knife.md) | 本房间 `KitchenKnifeFeature`（挂根节点，可选 `blade` 刀刃区域）；配套食物端 `RawPiece`/`CookedPiece`（人工挂载配置） |
 | `stove` | 灶台、燃气灶、电磁炉、烤箱、加热/烹饪食物 | name / click / dragEffect / notes | `kind=furniture` | [stove.md](stove.md) | 本房间 `StoveFeature`、`DragItem{N}.CheckIsCooking()`、`ClickEvent{N}.IsSkipEvent()`、`ovenDoor`/`ovenStorage`/`hobSurface`/`burnerButton`/`flames`/`burnerKnobs`/`ovenAudio`（人工挂载配置） |
 | `elevator` | 电梯、电梯门、电梯按钮、开关电梯门、点击楼层按钮传送/切层、「见系统文档电梯部分」 | name / click / dragEffect / notes | `kind=furniture` | [elevator.md](elevator.md) | 本房间 `ElevatorFeature` + `DoorField`（`mask/floor`、`doorButton` 左右 `Filled` 滑动门 + `leftEdge`/`rightEdge` + `blockmask`、`floorButtons`）、各层场景 `GameUI` 挂 `ElevatorRoomFeature`、`NewUIController{N}` 跨层搬运与到站开门（人工挂载配置，参考 `35_3062`） |
 | `unwrap` | click 含「单击可拆袋掉落袋中物品（新物品生成），无法复原」类描述 | click | `kind=item` | [unwrap.md](unwrap.md) | `btn1`、`UnwrapFeature`、`clickUnwrapItemId`/`clickUnwrapParticle`（产出 id 必须先问用户） |
@@ -36,9 +38,12 @@
 | `click-toggle-effect` | click 含「单击可打开/关闭XX」等开关描述且粒子列有 `ITEM_xxx` | click + particle1..3 | 非柜门/抽屉/灯具开合 | [click-toggle-effect.md](click-toggle-effect.md) | `btn1`、粒子子节点、`ClickToggleEffectFeature`、`clickParticle`/`clickParticleSound` |
 | `cabinet-open-close` | click 含「单击可打开/关闭柜门」「单击可打开/关闭抽屉」及同义表述 | click | `kind=furniture` | [cabinet-open-close.md](cabinet-open-close.md) | `cabinet`/`doorN`/`drawerN`、`storage/collider`、`frames`、`btnOpen`/`btnClose`、`FrameOpenCloseFeature` ×N、`CabinetFeature`、`openClose`/`openCloseCount` |
 | `lamp` | notes 灯光描述（常规光/弱光/强光+数值）；click 含打开/关闭灯具（含手持灯具、蜡烛）；`【开箱后默认打开】`/「初始打开」等 | notes / click / name | `light=true` | [lamp.md](lamp.md) | `LightFeature`、`btn1`/`open`/`flame`、亮灯图、燃烧/熄灭粒子、`brightness`/`lighting`/`initiallyLitAfterUnbox`/`lightOnParticle`/`lightOffParticle` |
-| `drag-effect` | dragEffect 含「拖拽时，触发粒子效果」类描述 | dragEffect + particle1..3 | 非染发组合时单独命中 | [drag-effect.md](drag-effect.md) | 粒子子节点、`DragEffectFeature`、`dragParticle`/`dragParticleSound` |
+| `drag-effect` | dragEffect 含「拖拽时，触发粒子效果」类描述；或 commonRule 含 `旋转角度01_调料品`/`旋转角度01_调味料` | dragEffect + particle1..3 / commonRule | 非染发组合时单独命中 | [drag-effect.md](drag-effect.md) | 粒子子节点（按需）、`DragEffectFeature`、`dragParticle`/`dragParticleSound`、`dragRotationZ`/`rotationDuration`（由模型按「显式规则优先 → 染发用洗护品 → 调料品用 150°/0.1s」传入） |
+| `flip-rotation` | `通用_朝向变化` 且有粒子效果（或拖动时有粒子效果） | commonRule + dragEffect / click / particle1..3 | `kind=item`，由大模型判断后填写 `plan.flipRotation` | [flip-rotation.md](flip-rotation.md) | 特效子节点挂本房间 `FlipRotationFeature`、`watchNode=根节点`、`flipRotation`/`flipRotationPositiveZ`/`flipRotationNegativeZ` |
 | `comb` | 名称含「梳」的梳子类物品（梳子/木梳/发梳/气垫梳/梳篦等） | name | `kind=item` | [comb.md](comb.md) | `comb=true`、`DragEffectFeature` + `ITEM_Comb` 粒子、本房间 `CombFeature`（拖拽接触头发/宠物区域时切换粒子颜色，离开恢复）、`dragParticle`/`dragParticleSound` 默认值 |
 | `hand-open` | dragEffect 含「拖拽到npc手上自动打开」 | dragEffect | `kind=item` | [hand-open.md](hand-open.md) | `icon_1`/`icon_2`、`HandPaperVisualFeature`、`handOpen=true` |
+| `item-open-close` | click 含「展开/合上」「单击展开/合上」「打开/关闭」（非书/灯/屏幕/拆袋/雨伞） | click | `kind=item` | [item-open-close.md](item-open-close.md) | `btn1`/`close`/`open`、本房间 `OpenCloseFeature` + 可选 `OpenCloseResizeFeature`、`itemOpenClose=true` |
+| `umbrella` | name 含「雨伞」或交互说明含「拖动到模特手上自动打开，从模特手上拖走自动折叠」 | name / npcAnim | `kind=item` | [umbrella.md](umbrella.md) | `btn1`/`close`/`open`（`-90°`）、`LongItemFeature`、`HandHoldInfoFeature`、本房间 `OpenCloseFeature` + `UmbrellaFeature`、`umbrella=true` |
 | `hold-workout` | dragEffect/npcAnim 含「拖动到模特手持后触发 XX 动作，持续 N 个回合后恢复普通手持」 | dragEffect / npcAnim | `kind=item` | [hold-workout.md](hold-workout.md) | `DumbbellWorkoutFeature`、`holdWorkout`/`workoutAnimIndex`/`workoutPlayCount`/`keepWorldRotation` |
 | `lip-color` | dragEffect 含「拖拽到npc脸上可以涂口红」等嘴唇变色描述 | dragEffect | `kind=item` | [lip-color.md](lip-color.md) | `LipColorFeature`、`lipColor`、`DragItem.canDrink=0` |
 | `hair-dye` | `通用_染发`（常同时有 `通用_旋转角度04_洗护品`） | commonRule + dragEffect + particle1..3 | `kind=item` | [hair-dye.md](hair-dye.md) | `DragEffectFeature`（倾倒）、料流粒子几何、`hairDyeArea`、`HairDyeFeature`、粒子染色、两态 `DragVisualFeature`、`dragParticle`/`hairDyeColor` |
@@ -64,6 +69,6 @@
 1. **一个关键词可能拉起多张卡或多个产物**：例如 `通用_喝 + 特殊_液体混合` 命中 `drink` 卡内两个分支；`单击拆袋` + `通用_吃` 同时命中 `unwrap` 与 `food`；`通用_染发` 常同时命中 `hair-dye` + `drag-effect` + `drag-visual`（卡内有组合说明）。全部应用，不得只做其中一个。
 2. **一个结构只在主卡写细节**：`特殊_液体混合`、`特殊_雪顶/纹理液体` 的细节在 `drink.md` 内对应小节；`通用_拆袋` 的食物形态在 `food.md`「拆袋包装」节；`click` 的柜门/抽屉在 `cabinet-open-close.md`。
 3. **先收集全部命中，再合并产物**：按索引自上而下扫描完整行，收集 id 列表 → 逐卡读取产物 → 按各卡「组合与冲突」小节求并集/优先级 → 一次性回填 plan 与赋值字段 → 把规则 id 写入 `matchedRules`。
-4. **优先级**：`isContainer=1` 优先于 `isAdsorption`（容器）；`通用_染发` 的 `DragEffectFeature` 参数按染发卡覆盖普通拖拽粒子卡；`素材变化01` 与 `02` 的差异按 `drag-visual.md`；柜门/抽屉开合与普通 `click-toggle-effect` 互斥（柜门/抽屉优先）。
+4. **优先级**：`isContainer=1` 优先于 `isAdsorption`（容器）；物品（`kind=item`）同时存在 `通用_堆叠` 与 `特殊_堆叠_盘子`（无 `通用_收纳`）时，`plate-stack` 覆盖 `storage-stack`（`plan.stack=false`，不建 `collider_1`，参考 `44_167`）；`通用_染发` 的 `DragEffectFeature` 参数按染发卡覆盖普通拖拽粒子卡；`素材变化01` 与 `02` 的差异按 `drag-visual.md`；柜门/抽屉开合与普通 `click-toggle-effect` 互斥（柜门/抽屉优先）。
 5. **缺参先问用户**：拆袋/单击生成的产出物品 PRD id 必须由用户明确给出，未给出时用 `AskUserQuestion`/对话询问，不得猜测或留空直接生成。
 6. **每个命中规则都要有落点**：要么体现为 plan 字段，要么体现为节点/组件，要么进入人工待补清单；不允许“索引命中但什么都不做”。

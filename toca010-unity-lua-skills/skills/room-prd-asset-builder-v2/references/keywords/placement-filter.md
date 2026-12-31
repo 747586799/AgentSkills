@@ -8,7 +8,7 @@
 ## plan 字段
 
 - `placementAllowedNames` / `placementExcludedNames` 由模型按 PRD「程序Notes」填写：出现「只能收纳96-牙刷」「仅可放杂志和报纸」等接收方限定时，把允许的物品预制件名逗号分隔写入 `placementAllowedNames`（如 44_97 填 `44_96`）；需要排除某些物品时写 `placementExcludedNames`；其余行留空。
-- `longItemContainer` / `keepLongItemVertical` 只在容器需要按细长物容器收纳并保持竖直时由模型置 `true`（如 44_97 牙刷杯收纳 44_96 牙刷；一般敞口水桶等普通容器保持 `false`）。
+- `longItemContainer` / `keepLongItemVertical`：**`commonRule` 含 `通用_收纳_敞口` 时，`plan_assets.py` 自动将 `longItemContainer` 置 `true`**（必须在 `collider` 上挂 `LongItemPlacement` 并勾选 `LongItemContainer = 1`）；`keepLongItemVertical` 仅在容器需要让细长物保持竖直时由模型置 `true`（如 44_97 牙刷杯收纳 44_96 牙刷；一般敞口容器保持 `false`）。
 
 ## 组件要求
 
@@ -16,7 +16,7 @@
 |---|---|
 | `PlacementTargetFilter`（本房间 `Assets/Level{N}/Script/Features/PlacementTargetFilter.cs`，命名空间 `Level{N}.Features`） | 挂在**接收方碰撞体节点**（`collider` / `collider_1`，如 44_97 的 `collider`）；字段 `allowedNames`（为空不限制）、`excludedNames`（优先拒绝）；物品引用名为预制件名，如 `44_96` |
 | `PlacementFilterFeature`（本房间 `Assets/Level{N}/Script/Features/PlacementFilterFeature.cs`，命名空间 `Level{N}.Features`） | 挂在**每个可拖拽物品根节点**，实现 `IDragItemTriggerColliderValidator`：`TriggerColliderValid` 读取目标节点 `PlacementTargetFilter`，不在 `allowedNames` 或命中 `excludedNames` 时返回 `false`；目标无过滤器时放行。参考 Level8 `RoomPlacementFeature.TriggerColliderValid` |
-| `LongItemPlacement`（公共层） | 需要细长物竖直收纳时挂接收方碰撞体，`LongItemContainer = 1`、`IsKeepVerticalItem = 1`；与 `LongItemFeature` 配合保持竖直（参考 44_18 `collider_1`、44_97 `collider`） |
+| `LongItemPlacement`（公共层） | `commonRule` 含 `通用_收纳_敞口` 时**必挂**在接收方 `collider` 上并勾选 `LongItemContainer = 1`；需要细长物竖直收纳时同时勾选 `IsKeepVerticalItem = 1`，与 `LongItemFeature` 配合保持竖直（参考 44_18 `collider_1`、44_97 `collider`、46_1014_1 `collider`） |
 | 自动生成 | `RoomPrdPrefabGenerator.EnsurePlacementFilter`：给所有生成物品根节点自动挂 `PlacementFilterFeature`；plan 的 `placementAllowedNames`/`placementExcludedNames` 非空时在 `collider`（回退 `collider_1`）挂 `PlacementTargetFilter` 并写名单。`EnsureLongItemPlacement`：plan 的 `longItemContainer`/`keepLongItemVertical` 为 `true` 时在 `collider`（回退 `collider_1`）挂 `LongItemPlacement` 并写两个开关 |
 | 示例 | `44_96 牙刷`：`通用_旋转角度03_细长类`（32×185 纵向美术，`LongItemFeature.defaultOrientation=Vertical`、`triggerType=Range` 对调）；`44_97 牙刷杯`：`collider` 为 `Collider2DTool44` 容器（`colLayer=4`、`isContainer=1`、`isAdsorption=0`），`PlacementTargetFilter.allowedNames=["44_96"]`、`LongItemPlacement(LongItemContainer=1, IsKeepVerticalItem=1)`；`44_98 牙膏`：普通物品 |
 

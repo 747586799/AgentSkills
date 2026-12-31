@@ -45,6 +45,9 @@ COLUMNS = {
     '美术note': 'artNote',
     '音效1': 'sound1',
     '音效2': 'sound2',
+    '音效3': 'sound3',
+    '音效4': 'sound4',
+    '交互音效': 'interactSound',
 }
 
 SKIP_IDS = {'', '道具编号', '空格自检'}

@@ -29,6 +29,9 @@ from xml.etree import ElementTree as ET
 EXPOSURE_RATIO = 2.0 / 3.0
 MIN_EXPOSED_PX = 100.0
 ALLOWED_ATTRS = ('手持物品', '非手持物品')
+ROTATE_90_RULE = '通用_旋转角度03_细长类'
+ROTATE_90_QUAT = '{x: 0, y: 0, z: 0.7071068, w: 0.7071068}'
+ROTATE_90_EULER = '{x: 0, y: 0, z: 90}'
 
 NS = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
 REL_NS = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}'
@@ -39,6 +42,7 @@ COLUMNS = {
     '开箱后房间内道具的数量': 'count',
     '道具属性': 'attr',
     '放置在物品箱中': 'inItemBox',
+    '程序_通用规则': 'commonRule',
 }
 
 
@@ -128,6 +132,7 @@ def load_prd(path, sheet='PRD'):
             'name': str(r.get('name', '') or '').strip(),
             'attr': str(r.get('attr', '') or '').strip(),
             'inItemBox': str(r.get('inItemBox', '') or '').strip(),
+            'commonRule': str(r.get('commonRule') or r.get('generalRule') or r.get('rule') or '').strip(),
             'count': _parse_count(r.get('count', 1)),
         } for r in rows if str(r.get('id', '')).strip()]
     with zipfile.ZipFile(path) as z:
@@ -156,6 +161,7 @@ def load_prd(path, sheet='PRD'):
             'name': ' '.join(cell('name').split()),
             'attr': ' '.join(cell('attr').split()),
             'inItemBox': cell('inItemBox'),
+            'commonRule': ' '.join(cell('commonRule').split()),
             'count': _parse_count(cell('count')),
         })
     return result
@@ -293,15 +299,40 @@ class Prefab:
         raw = self.rt_body(rtid)
         w, h = parse_vec2(find_line_vec(raw, 'm_SizeDelta'))
         px, py = parse_vec2(find_line_vec(raw, 'm_Pivot'))
+        left = -px * w
+        right = (1.0 - px) * w
+        top = (1.0 - py) * h
+        bottom = -py * h
+        # 若 container 与 pos 共用同一父节点，将纵向边界（及横向中心偏移）折算到 pos 局部空间
+        # 水平宽保持 sizeDelta.x，避免模板 scale≈0.9 导致临界宽度物品被误跳过
+        _pos_gid, pos_rtid = self.rt_for_node('pos')
+        if pos_rtid is not None:
+            pos_raw = self.rt_body(pos_rtid)
+            cf = re.search(r'm_Father: \{fileID: (\d+)\}', raw)
+            pf = re.search(r'm_Father: \{fileID: (\d+)\}', pos_raw)
+            if cf and pf and cf.group(1) == pf.group(1):
+                c_pos_x, c_pos_y = parse_vec2(find_line_vec(raw, 'm_AnchoredPosition'))
+                c_sx, c_sy, _c_sz = parse_vec3(find_line_vec(raw, 'm_LocalScale'))
+                p_pos_x, p_pos_y = parse_vec2(find_line_vec(pos_raw, 'm_AnchoredPosition'))
+                p_sx, p_sy, _p_sz = parse_vec3(find_line_vec(pos_raw, 'm_LocalScale'))
+                c_sx = c_sx if abs(c_sx) > 1e-6 else 1.0
+                c_sy = c_sy if abs(c_sy) > 1e-6 else 1.0
+                p_sx = p_sx if abs(p_sx) > 1e-6 else 1.0
+                p_sy = p_sy if abs(p_sy) > 1e-6 else 1.0
+                dx = (c_pos_x - p_pos_x) / p_sx
+                left += dx
+                right += dx
+                top = (c_pos_y + top * c_sy - p_pos_y) / p_sy
+                bottom = (c_pos_y + bottom * c_sy - p_pos_y) / p_sy
         return {
             'width': w,
             'height': h,
             'pivot_x': px,
             'pivot_y': py,
-            'left': -px * w,
-            'right': (1.0 - px) * w,
-            'top': (1.0 - py) * h,
-            'bottom': -py * h,
+            'left': left,
+            'right': right,
+            'top': top,
+            'bottom': bottom,
         }
 
     def alloc_id(self, seed):
@@ -313,12 +344,14 @@ class Prefab:
         self.used_ids.add(n)
         return n
 
-    def add_placeholder(self, name, x, y, w, h):
+    def add_placeholder(self, name, x, y, w, h, pivot_x=0.5, pivot_y=0.5, rotate_z=0):
         pos_gid, pos_rtid = self.rt_for_node('pos')
         if pos_rtid is None:
             raise SystemExit(f'{self.path} 缺少 pos 节点')
         go_id = self.alloc_id(f'{self.path}|{name}|go|{len(self.docs)}')
         rt_id = self.alloc_id(f'{self.path}|{name}|rt|{len(self.docs)}')
+        rot_q = ROTATE_90_QUAT if rotate_z == 90 else '{x: 0, y: 0, z: 0, w: 1}'
+        rot_e = ROTATE_90_EULER if rotate_z == 90 else '{x: 0, y: 0, z: 0}'
         go_raw = (
             f'--- !u!1 &{go_id}\n'
             'GameObject:\n'
@@ -345,18 +378,18 @@ class Prefab:
             '  m_PrefabInstance: {fileID: 0}\n'
             '  m_PrefabAsset: {fileID: 0}\n'
             f'  m_GameObject: {{fileID: {go_id}}}\n'
-            '  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}\n'
+            f'  m_LocalRotation: {rot_q}\n'
             '  m_LocalPosition: {x: 0, y: 0, z: 0}\n'
             '  m_LocalScale: {x: 1, y: 1, z: 1}\n'
             '  m_ConstrainProportionsScale: 0\n'
             '  m_Children: []\n'
             f'  m_Father: {{fileID: {pos_rtid}}}\n'
-            '  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}\n'
+            f'  m_LocalEulerAnglesHint: {rot_e}\n'
             '  m_AnchorMin: {x: 0.5, y: 0.5}\n'
             '  m_AnchorMax: {x: 0.5, y: 0.5}\n'
             f'  m_AnchoredPosition: {{x: {fmt_num(x)}, y: {fmt_num(y)}}}\n'
             f'  m_SizeDelta: {{x: {fmt_num(w)}, y: {fmt_num(h)}}}\n'
-            '  m_Pivot: {x: 0.5, y: 0.5}\n'
+            f'  m_Pivot: {{x: {fmt_num(pivot_x)}, y: {fmt_num(pivot_y)}}}\n'
         )
         self.docs.append({'cls': 1, 'id': go_id, 'raw': go_raw})
         self.docs.append({'cls': 224, 'id': rt_id, 'raw': rt_raw})
@@ -429,15 +462,19 @@ class Prefab:
             return pattern.sub(lambda _m: line, rt_raw, count=1)
         return rt_raw
 
-    def update_placeholder(self, rt_id, x, y, w, h):
+    def update_placeholder(self, rt_id, x, y, w, h, pivot_x=0.5, pivot_y=0.5, rotate_z=None):
         doc = self.by_id[rt_id]
         raw = doc['raw']
         raw = self._replace_rt_line(raw, 'm_AnchorMin', '{x: 0.5, y: 0.5}')
         raw = self._replace_rt_line(raw, 'm_AnchorMax', '{x: 0.5, y: 0.5}')
-        raw = self._replace_rt_line(raw, 'm_Pivot', '{x: 0.5, y: 0.5}')
+        raw = self._replace_rt_line(
+            raw, 'm_Pivot', f'{{x: {fmt_num(pivot_x)}, y: {fmt_num(pivot_y)}}}')
         raw = self._replace_rt_line(
             raw, 'm_AnchoredPosition', f'{{x: {fmt_num(x)}, y: {fmt_num(y)}}}')
         raw = self._replace_rt_line(raw, 'm_SizeDelta', f'{{x: {fmt_num(w)}, y: {fmt_num(h)}}}')
+        if rotate_z == 90:
+            raw = self._replace_rt_line(raw, 'm_LocalRotation', ROTATE_90_QUAT)
+            raw = self._replace_rt_line(raw, 'm_LocalEulerAnglesHint', ROTATE_90_EULER)
         doc['raw'] = raw
         self.dirty = True
 
@@ -466,6 +503,49 @@ class ImageResolver:
         self.costume = os.path.join(assets, 'MainApp', 'UI', 'costume')
         self._guid_map = None
         self._texture_index = None
+        self._long_item_guids = None
+
+    def _build_long_item_guids(self):
+        guids = set()
+        search_roots = [
+            os.path.join(self.assets, 'Script'),
+            os.path.join(self.assets, f'Level{self.room}'),
+        ]
+        for base in search_roots:
+            if not os.path.isdir(base):
+                continue
+            for root, _dirs, files in os.walk(base):
+                for fn in files:
+                    if not fn.lower().endswith('longitemfeature.cs.meta'):
+                        continue
+                    meta = os.path.join(root, fn)
+                    try:
+                        with open(meta, encoding='utf-8', errors='ignore') as f:
+                            head = f.read(400)
+                    except OSError:
+                        continue
+                    m = re.search(r'^guid: ([0-9a-f]{32})', head, re.M)
+                    if m:
+                        guids.add(m.group(1))
+        self._long_item_guids = guids
+        return guids
+
+    def _prefab_has_long_item_feature(self, prefab_path):
+        if self._long_item_guids is None:
+            self._build_long_item_guids()
+        if not self._long_item_guids:
+            return False
+        try:
+            prefab = Prefab(prefab_path)
+        except OSError:
+            return False
+        for doc in prefab.docs:
+            if doc['cls'] != 114:
+                continue
+            m = re.search(r'm_Script: \{fileID: [^}]*guid: ([0-9a-f]{32})', doc['raw'])
+            if m and m.group(1) in self._long_item_guids:
+                return True
+        return False
 
     def _build_guid_map(self):
         mapping = {}
@@ -624,20 +704,36 @@ class ImageResolver:
                 return p, None
         return None, f'找不到穿戴资源图片：{normalized}_{index}'
 
+    @staticmethod
+    def _prefab_root_pivot(prefab_path):
+        """读取预制件根节点 RectTransform 的 m_Pivot，找不到时回退 (0.5, 0.5)。"""
+        try:
+            prefab = Prefab(prefab_path)
+        except OSError:
+            return 0.5, 0.5
+        for doc in prefab.docs:
+            if doc['cls'] == 224 and re.search(r'm_Father: \{fileID: 0\}', doc['raw']):
+                return parse_vec2(find_line_vec(doc['raw'], 'm_Pivot'))
+        return 0.5, 0.5
+
     def item_image(self, node_name, base):
         prefab_path = self._find_prefab(node_name, base)
         if not prefab_path:
-            return None, f'找不到物品预制件：{node_name}'
+            return None, (0.5, 0.5), False, f'找不到物品预制件：{node_name}'
         png = self._prefab_icon_png(prefab_path)
         if not png:
-            return None, f'预制件 {os.path.basename(prefab_path)} 未找到对应图片'
-        return png, None
+            return None, (0.5, 0.5), False, f'预制件 {os.path.basename(prefab_path)} 未找到对应图片'
+        pivot = self._prefab_root_pivot(prefab_path)
+        has_long = self._prefab_has_long_item_feature(prefab_path)
+        return png, pivot, has_long, None
 
     def resolve(self, is_resource, base, node_name):
         if is_resource:
             png, err = self.resource_image(base)
+            pivot = (0.5, 0.5)
+            has_long = False
         else:
-            png, err = self.item_image(node_name, base)
+            png, pivot, has_long, err = self.item_image(node_name, base)
         if err:
             return None, err
         try:
@@ -648,6 +744,9 @@ class ImageResolver:
             'path': png.replace('\\', '/'),
             'width': int(w),
             'height': int(h),
+            'pivot_x': float(pivot[0]),
+            'pivot_y': float(pivot[1]),
+            'has_long_item_feature': bool(has_long),
             'kind': 'wearable' if is_resource else 'prefab',
         }, None
 
@@ -716,13 +815,14 @@ def layout_items(items, geom, min_exposed_px):
     exposures = []
     for it in items:
         h = it['h']
+        py = it.get('pivot_y', 0.5)
         exposure = min(h, max(h * EXPOSURE_RATIO, min_exposed_px))
-        y = top + exposure - h / 2.0
-        bottom_limit = bottom + h / 2.0
-        if y < bottom_limit:
+        item_bottom = top + exposure - h
+        if item_bottom < bottom:
             # 物品底部超出 container 底部，整体往上移
-            y = bottom_limit
-        actual_exposure = (y + h / 2.0) - top
+            item_bottom = bottom
+        y = item_bottom + py * h
+        actual_exposure = (item_bottom + h) - top
         ys.append(y)
         exposures.append(actual_exposure)
     xs = []
@@ -739,6 +839,7 @@ def layout_items(items, geom, min_exposed_px):
         else:
             # 总宽超出：横向无法完全不重叠，按重叠密度均匀化排布
             xs = _balanced_xs(items, left, right)
+    xs = [cx + (it.get('pivot_x', 0.5) - 0.5) * it['w'] for cx, it in zip(xs, items)]
     return list(zip(xs, ys, exposures))
 
 
@@ -957,6 +1058,7 @@ def main():
                 targets.append({
                     'id': raw, 'prd_id': row['id'], 'name': row.get('name', ''),
                     'area': row.get('area', ''), 'attr': row.get('attr', ''),
+                    'commonRule': row.get('commonRule', ''),
                     'base': base, 'is_resource': is_resource_id(pid),
                     'quantity': max(1, int(qty)),
                 })
@@ -975,6 +1077,7 @@ def main():
             targets.append({
                 'id': pid, 'prd_id': pid, 'name': row.get('name', ''),
                 'area': row.get('area', ''), 'attr': row.get('attr', ''),
+                'commonRule': row.get('commonRule', ''),
                 'base': base, 'is_resource': is_resource_id(pid),
                 'quantity': max(1, int(row.get('count', 1) or 1)),
             })
@@ -1127,14 +1230,31 @@ def main():
                     scale_x = abs(sx)
                 if sy:
                     scale_y = abs(sy)
-            visible_w = image['width'] * scale_x
-            visible_h = image['height'] * scale_y
+            rotate_90 = (
+                ROTATE_90_RULE in (target.get('commonRule') or '')
+                or image.get('has_long_item_feature', False)
+            )
+            rotate_z = 90 if rotate_90 else 0
+            if rotate_90:
+                visible_w = image['height'] * scale_y
+                visible_h = image['width'] * scale_x
+                # 逆时针旋转 90°：(lx, ly) -> (-ly, lx)，有效轴心随之映射
+                eff_pivot_x = 1.0 - image['pivot_y']
+                eff_pivot_y = image['pivot_x']
+            else:
+                visible_w = image['width'] * scale_x
+                visible_h = image['height'] * scale_y
+                eff_pivot_x = image['pivot_x']
+                eff_pivot_y = image['pivot_y']
             if visible_w > geom['width'] + 1e-4:
+                dim_note = (f"旋转90°后显示宽 {fmt_num(visible_w)}（原图高 {image['height']}）"
+                            if rotate_90 else
+                            f"图片宽 {image['width']}（显示宽 {fmt_num(visible_w)}）")
                 entry = {
                     'id': target['id'], 'node': job['node_name'],
                     'imageWidth': image['width'], 'imageHeight': image['height'],
-                    'reason': (f"图片宽 {image['width']}（显示宽 {fmt_num(visible_w)}）"
-                               f"大于盒子宽 {fmt_num(geom['width'])}，比盒子宽，暂不放入"),
+                    'rotationZ': rotate_z,
+                    'reason': f"{dim_note}大于盒子宽 {fmt_num(geom['width'])}，比盒子宽，暂不放入",
                 }
                 box_report['skipped'].append(entry)
                 report['skipped'].append(dict(entry, box=box_name))
@@ -1143,6 +1263,11 @@ def main():
                 'image': image,
                 'scale_x': scale_x,
                 'scale_y': scale_y,
+                'rotate_z': rotate_z,
+                'pivot_x': eff_pivot_x,
+                'pivot_y': eff_pivot_y,
+                'raw_pivot_x': image['pivot_x'],
+                'raw_pivot_y': image['pivot_y'],
                 'w': visible_w,
                 'h': visible_h,
             })
@@ -1153,11 +1278,15 @@ def main():
             target = job['target']
             image = job['image']
             if job['is_new']:
-                prefab.add_placeholder(job['node_name'], x, y, image['width'], image['height'])
+                prefab.add_placeholder(
+                    job['node_name'], x, y, image['width'], image['height'],
+                    job['raw_pivot_x'], job['raw_pivot_y'], rotate_z=job['rotate_z'])
                 action = 'created'
             else:
                 prefab.update_placeholder(
-                    job['rt_id'], x, y, image['width'], image['height'])
+                    job['rt_id'], x, y, image['width'], image['height'],
+                    job['raw_pivot_x'], job['raw_pivot_y'],
+                    rotate_z=(90 if job['rotate_z'] == 90 else None))
                 action = 'moved'
             box_report['placed'].append({
                 'id': target['id'],
@@ -1167,6 +1296,9 @@ def main():
                 'image': image['path'],
                 'imageWidth': image['width'],
                 'imageHeight': image['height'],
+                'rotationZ': job['rotate_z'],
+                'pivotX': job['raw_pivot_x'],
+                'pivotY': job['raw_pivot_y'],
                 'scaleX': job['scale_x'],
                 'scaleY': job['scale_y'],
                 'x': round(x, 4),
@@ -1192,7 +1324,8 @@ def main():
         print(f"{tag} {box_name} container={fmt_num(c['width'])}x{fmt_num(c['height'])} "
               f"top={fmt_num(c['top'])}")
         for p in br['placed']:
-            print(f"   + {p['node']} [{p['action']}] img={p['imageWidth']}x{p['imageHeight']} "
+            rot = f" rot={p['rotationZ']}" if p.get('rotationZ') else ''
+            print(f"   + {p['node']} [{p['action']}] img={p['imageWidth']}x{p['imageHeight']}{rot} "
                   f"pos=({fmt_num(p['x'])}, {fmt_num(p['y'])}) exposed={fmt_num(p['exposedPx'])}px")
         for s in br['skipped']:
             print(f"   ! 跳过 {s['node']}: {s['reason']}")

@@ -22,13 +22,21 @@ import re
 
 VAL_HEX = re.compile(r'^#[0-9A-Fa-f]{6}$')
 LEVEL_REF = re.compile(r'Level\s*(\d+)')
+ROOM_SOUND_REF = re.compile(r'\broom(\d+)_')
+
+SOUND_FIELDS = (
+    'pickSound', 'dropSound', 'dragParticleSound', 'clickParticleSound',
+    'itemOpenSound', 'itemCloseSound', 'umbrellaOpenSound', 'umbrellaCloseSound',
+    'audioSwitchSound',
+)
 
 KNOWN_RULES = {
     'storage-stack', 'drink', 'food', 'unwrap', 'click-spawn', 'screen-cycle',
     'click-toggle-effect', 'cabinet-open-close', 'lamp', 'drag-effect', 'comb', 'hand-open',
     'hold-workout', 'lip-color', 'hair-dye', 'audio', 'long-item', 'drag-visual',
     'trash-toilet', 'plate-stack', 'book', 'sitroom', 'placement-filter', 'btn-flip',
-    'smallbox-resource', 'clock', 'bed-sleep', 'flotation', 'stove', 'elevator',
+    'smallbox-resource', 'clock', 'bed-sleep', 'flotation', 'stove', 'elevator', 'flip-rotation',
+    'kitchen-knife',
     # 基础字段索引行（不要求必须写进 matchedRules，但允许出现）
     'base-direct', 'base-art-reuse',
 }
@@ -44,6 +52,7 @@ FEATURE_FILES = {
     'unwrap': ['UnwrapFeature.cs'],
     'click-spawn': ['ClickSpawnFeature.cs'],
     'drag-effect': ['DragEffectFeature.cs'],
+    'flip-rotation': ['FlipRotationFeature.cs'],
     'comb': ['CombFeature.cs', 'DragEffectFeature.cs'],
     'audio': ['AudioItemFeature.cs'],
     'cabinet-open-close': ['FrameOpenCloseFeature.cs', 'CabinetFeature.cs'],
@@ -54,6 +63,7 @@ FEATURE_FILES = {
     'bed-sleep': ['SleepToggleFeature.cs'],
     'stove': ['StoveFeature.cs'],
     'elevator': ['ElevatorFeature.cs', 'ElevatorRoomFeature.cs'],
+    'kitchen-knife': ['KitchenKnifeFeature.cs'],
 }
 
 
@@ -68,7 +78,8 @@ def detect_rules(row):
     name = row.get('name') or ''
     kind = row.get('kind') or ''
 
-    if ('通用_收纳' in common) or ('通用_堆叠' in common):
+    is_plate_stack = (kind == 'item') and ('特殊_堆叠_盘子' in special)
+    if ('通用_收纳' in common) or (('通用_堆叠' in common) and not is_plate_stack):
         detected.add('storage-stack')
     if '通用_喝' in common:
         detected.add('drink')
@@ -76,6 +87,8 @@ def detect_rules(row):
         detected.add('drink')
     if any(tok in common for tok in ('通用_吃', '通用_食物堆叠', '通用_拆袋', '通用_切')):
         detected.add('food')
+    if kind == 'item' and any(tok in special for tok in ('特殊_食物切碎', '特殊_切', '特殊_切割', '特殊_刀具')):
+        detected.add('kitchen-knife')
     if ('拆袋' in click) or ('无法复原' in click and '袋' in click):
         detected.add('unwrap')
     if '生成' in click and ('单击生成' in click or '可生成新物品' in click or '生成新物品' in click):
@@ -91,8 +104,18 @@ def detect_rules(row):
     if row.get('light') or ('光' in (row.get('lightNote') or '')) or ('灯' in name):
         if row.get('light') or row.get('lightNote'):
             detected.add('lamp')
-    if '触发粒子' in drag:
+    if ('触发粒子' in drag) or ('旋转角度01_调料品' in common):
         detected.add('drag-effect')
+    particles_all = ' '.join(row.get(k) or '' for k in ('particle1', 'particle2', 'particle3'))
+    has_particle = (
+        'ITEM_' in particles_all
+        or bool(row.get('dragParticle'))
+        or bool(row.get('clickParticle'))
+        or bool(row.get('lightOnParticle'))
+        or ('触发粒子' in drag)
+    )
+    if kind == 'item' and ('通用_朝向变化' in common) and has_particle:
+        detected.add('flip-rotation')
     if kind == 'item' and '梳' in name:
         detected.add('comb')
     if '自动打开' in drag:
@@ -150,7 +173,45 @@ def add(findings, severity, row, message):
     })
 
 
-def check_row(row, room, assets, findings):
+def read_script_guid(meta_path):
+    """从 .cs.meta 文件读取 script guid。"""
+    if not os.path.isfile(meta_path):
+        return ''
+    with open(meta_path, encoding='utf-8', errors='ignore') as f:
+        m = re.search(r'^guid:\s*([0-9a-fA-F]+)', f.read(), re.MULTILINE)
+    return m.group(1) if m else ''
+
+
+def load_core_drag_guids(assets, room):
+    """读取本房间核心拖拽组件（DragItem{N}/DragFurniture{N}）的 script guid。"""
+    script_dir = os.path.join(assets, f'Level{room}', 'Script')
+    candidates = [
+        (f'DragItem{room}', os.path.join(script_dir, f'DragItem{room}.cs.meta')),
+        (f'DragFurniture{room}', os.path.join(script_dir, f'DragFurniture{room}.cs.meta')),
+    ]
+    result = {}
+    for label, meta_path in candidates:
+        guid = read_script_guid(meta_path)
+        if guid:
+            result[guid] = label
+    return result
+
+
+def check_disabled_core_scripts(text, core_drag_guids):
+    """返回预制件中被禁用（m_Enabled: 0）的核心拖拽组件名列表。"""
+    disabled = []
+    if not core_drag_guids:
+        return disabled
+    for block in text.split('--- !u!114 '):
+        if 'm_Enabled: 0' not in block:
+            continue
+        for guid, label in core_drag_guids.items():
+            if guid in block:
+                disabled.append(label)
+    return disabled
+
+
+def check_row(row, room, assets, findings, core_drag_guids=None):
     matched = row.get('matchedRules') or []
     if not isinstance(matched, list):
         add(findings, 'FAIL', row, 'matchedRules 不是数组')
@@ -176,8 +237,9 @@ def check_row(row, room, assets, findings):
         add(findings, 'FAIL', row, 'drink 与 commonRule 的 通用_喝 不一致')
     if ('通用_音响' in common) != bool(row.get('audio')):
         add(findings, 'WARN', row, 'audio 与 commonRule 的 通用_音响 不一致（重新跑 plan_assets.py）')
-    if ('通用_堆叠' in common) != bool(row.get('stack')):
-        add(findings, 'WARN', row, 'stack 与 commonRule 的 通用_堆叠 不一致（重新跑 plan_assets.py）')
+    expected_stack = ('通用_堆叠' in common) and not (kind == 'item' and '特殊_堆叠_盘子' in special)
+    if expected_stack != bool(row.get('stack')):
+        add(findings, 'WARN', row, 'stack 与 commonRule/specialRule 不一致（item 含 特殊_堆叠_盘子 时不置 stack，按 plate-stack 执行；重新跑 plan_assets.py）')
     if row.get('direct') not in (-1, 0, 1):
         add(findings, 'FAIL', row, f'direct 取值非法：{row.get("direct")!r}（应为 -1/0/1）')
     if not isinstance(row.get('lighting'), bool):
@@ -185,7 +247,8 @@ def check_row(row, room, assets, findings):
     if not isinstance(row.get('initiallyLitAfterUnbox'), bool):
         add(findings, 'FAIL', row, 'initiallyLitAfterUnbox 必须为 JSON 布尔值')
     if row.get('light') and row.get('brightness') not in (1, 2, 3):
-        add(findings, 'FAIL', row, f'light=true 但 brightness 非法：{row.get("brightness")!r}')
+        add(findings, 'FAIL', row,
+            f'light=true 但 brightness 非法：{row.get("brightness")!r}（须由模型侧填写：1=弱光2.5等值，2=常规光5/亮度5等值，3=高于5）')
     if not isinstance(row.get('lightArtName', ''), str):
         add(findings, 'FAIL', row, 'lightArtName 必须为字符串（亮灯图贴图名）')
     if row.get('specialArea') not in ('', 'trashroom', 'toiletroom'):
@@ -223,7 +286,12 @@ def check_row(row, room, assets, findings):
         if '灯' in click or '打开' in click or '关闭' in click:
             pass
     if 'drag-effect' in matched_set:
-        need(bool(row.get('dragParticle')), '命中 drag-effect 但 dragParticle 为空')
+        if '旋转角度01_调料品' not in common:
+            need(bool(row.get('dragParticle')), '命中 drag-effect 但 dragParticle 为空')
+    if 'flip-rotation' in matched_set:
+        need(row.get('flipRotation') is True, '命中 flip-rotation 但 flipRotation 不为 true')
+        need(isinstance(row.get('flipRotationPositiveZ'), (int, float)), 'flipRotationPositiveZ 必须为数值')
+        need(isinstance(row.get('flipRotationNegativeZ'), (int, float)), 'flipRotationNegativeZ 必须为数值')
     if 'comb' in matched_set:
         need(kind == 'item', 'comb 仅适用于物品', 'WARN')
         need(bool(row.get('comb')), '命中 comb 但 comb 不为 true')
@@ -301,6 +369,46 @@ def check_row(row, room, assets, findings):
                           or row.get('longItemContainer') or row.get('keepLongItemVertical'))
         if not has_filter:
             add(findings, 'WARN', row, '命中 placement-filter 但名单/细长物容器字段均为空，请确认是否需要')
+    if '通用_收纳_敞口' in common:
+        need(row.get('longItemContainer') is True,
+             'commonRule 含 通用_收纳_敞口，必须设置 longItemContainer=true（并在 collider 上挂 LongItemPlacement 勾选 LongItemContainer）')
+
+    # Feature 音效检查：禁止跨房间音名 + 提醒核对 PRD 音效列
+    if room.isdigit():
+        for sfield in SOUND_FIELDS:
+            sval = row.get(sfield) or ''
+            bad_rooms = sorted({int(m) for m in ROOM_SOUND_REF.findall(sval) if int(m) != int(room)})
+            if bad_rooms:
+                add(findings, 'FAIL', row, f'{sfield}={sval!r} 引用其他房间音效 room{bad_rooms}')
+        for sval in (row.get('audioSounds') or []):
+            bad_rooms = sorted({int(m) for m in ROOM_SOUND_REF.findall(str(sval)) if int(m) != int(room)})
+            if bad_rooms:
+                add(findings, 'FAIL', row, f'audioSounds={sval!r} 引用其他房间音效 room{bad_rooms}')
+
+    raw_sounds = [
+        (k, (row.get(k) or '').strip())
+        for k in ('sound1', 'sound2', 'sound3', 'sound4', 'interactSound')
+        if (row.get(k) or '').strip()
+    ]
+    extra_sounds = [
+        (k, v) for k, v in raw_sounds
+        if not (k in ('sound1', 'sound2') and ('_pick_' in v or '_drop_' in v))
+    ]
+    feature_sound_rules = {
+        'click-toggle-effect': ('clickParticleSound',),
+        'drag-effect': ('dragParticleSound',),
+        'hair-dye': ('dragParticleSound',),
+        'comb': ('dragParticleSound',),
+        'item-open-close': ('itemOpenSound', 'itemCloseSound'),
+        'umbrella': ('umbrellaOpenSound', 'umbrellaCloseSound'),
+        'audio': ('audioSounds', 'audioSwitchSound'),
+    }
+    if extra_sounds:
+        for rid, fields in feature_sound_rules.items():
+            if rid in matched_set and not any(bool(row.get(f)) for f in fields):
+                summary = ', '.join(f'{k}={v}' for k, v in extra_sounds)
+                add(findings, 'WARN', row,
+                    f'PRD 含音效（{summary}），且命中 {rid}，但 {list(fields)} 均为空，请确认是否已配到对应 Feature')
 
     # Feature 副本检查
     if assets:
@@ -330,6 +438,19 @@ def check_row(row, room, assets, findings):
                     if int(m.group(1)) != int(room):
                         add(findings, 'FAIL', row, f'预制件 {prefab} 引用其他房间资源路径 Level{m.group(1)}')
                         break
+            for label in check_disabled_core_scripts(text, core_drag_guids):
+                add(findings, 'FAIL', row,
+                    f'预制件 {prefab} 上的 {label} 被禁用（m_Enabled: 0），'
+                    f'会导致 Awake 订阅拖拽事件但 Start 不执行（newUIController 为 null 报错）：{path}')
+            if '通用_收纳_敞口' in common:
+                lp_guid = 'd48b81ec4f5b48829ede1f9c414d7c26'
+                has_open_lp = any(
+                    lp_guid in blk and re.search(r'\bLongItemContainer:\s*1\b', blk)
+                    for blk in text.split('--- !u!114 ')
+                )
+                if not has_open_lp:
+                    add(findings, 'FAIL', row,
+                        f'预制件 {prefab} 命中 通用_收纳_敞口，但缺少 LongItemPlacement 或未勾选 LongItemContainer=1：{path}')
 
     # 缺失预制件提示（脚本已给 issues）
     for issue in row.get('issues') or []:
@@ -357,9 +478,10 @@ def main():
     room = str(plan.get('room', ''))
     assets = args.assets.rstrip('/') if args.assets else ''
     findings = []
+    core_drag_guids = load_core_drag_guids(assets, room) if assets else {}
     rows = plan.get('rows') or []
     for row in rows:
-        check_row(row, room, assets, findings)
+        check_row(row, room, assets, findings, core_drag_guids)
 
     fails = [x for x in findings if x['severity'] == 'FAIL']
     warns = [x for x in findings if x['severity'] == 'WARN']

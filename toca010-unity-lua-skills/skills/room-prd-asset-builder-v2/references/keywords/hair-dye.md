@@ -34,7 +34,7 @@
 
 ## 判定条与人工补齐
 
-- 判定条：只有同时出现 `通用_旋转角度04_洗护品` + `通用_染发` 才按本卡补齐；普通「拖拽时，触发粒子效果」且无染发规则的行只按 `drag-effect.md` 挂 `DragEffectFeature`。
+- 判定条：旋转角度由模型按优先级判断后显式写入 `plan.json` 的 `dragRotationZ` / `rotationDuration`：① 若 PRD 显式指定旋转规则（如 `通用_旋转角度01_调味料`/`调料品` → `150°/0.1s`、`通用_旋转角度04_洗护品` → `-45°/0.2s` 或 `45°/0.2s`），严格优先按显式规则填写；② 若未显式指定旋转规则但含 `通用_染发`，默认使用洗护品倾倒参数 `-45° / 0.2s`（生成器 `EnsureHairDye` 仅在 plan 未传字段时兜底 `-45 / 0.2`，已传则原样保留）；③ 普通「拖拽时，触发粒子效果」且无染发规则的行只按 `drag-effect.md` 挂 `DragEffectFeature`。若某行 `commonRule` 未写 `通用_染发` 但 `particle1` 含 `NPC_HairColor`，需先向用户/策划确认是否染发。
 - 房间隔离：`HairDyeFeature`、`DragEffectFeature`、`DragVisualFeature` 都必须用本房间 `Assets/Level{N}/Script/Features` 副本；料流粒子引用公共 `Assets/MainApp/Effect/ParticlePrefab`（`UIPrefabs` 优先）。
 - 生成后需按美术复核：`dragRotationZ` 正负（仅允许 `45` 或 `-45`）与倾倒方向、料流粒子与 `hairDyeArea` 位置/尺寸、各物品染色值 `hairDyeColor` 是否贴合、两态贴图切换时机。
 
@@ -42,7 +42,7 @@
 
 - 常同时命中 `drag-effect`（基础粒子节点）与 `drag-visual`（两态贴图）；以本卡参数覆盖普通拖拽粒子默认值，`matchedRules` 应同时包含 `hair-dye`（及实际的 `drag-effect`/`drag-visual`）。
 - `particle1 = NPC_HairColor` 是 NPC 换色表现，必须跳过，取后续列的料流 `ITEM_xxx`。
-- 硬约束：含 `通用_旋转角度04_洗护品` 的物品**只能旋转 `45` 或 `-45`**；染发颜色取料流粒子 `startColor.colorMax`；禁止写进 `DragItem{N}`；禁止跨房间引用 Feature。
+- 硬约束：`dragRotationZ` / `rotationDuration` 必须由模型按「显式旋转规则优先 → 染发默认洗护品 `-45°/0.2s` → 调料品默认 `150°/0.1s`」传入 `plan.json`；染发颜色取料流粒子 `startColor.colorMax`；禁止写进 `DragItem{N}`；禁止跨房间引用 Feature。
 
 ## 验收点
 

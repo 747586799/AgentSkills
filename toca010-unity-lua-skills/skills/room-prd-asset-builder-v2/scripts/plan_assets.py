@@ -32,29 +32,29 @@ def is_resource_item(pid):
     return bool(pid) and not pid[0].isdigit()
 
 
-# 「程序Notes」里的灯光描述：常规光：5 / 弱光：2.5 / 亮度：暖光灯、常规光5
-# brightness 写 DragFurniture/DragItem 的灯光档位（int，1/2/3）：2.5→1、5→2、7.5→3
-LIGHT_LEVELS = {'弱光': 1, '低光': 1, '常规光': 2, '中光': 2, '强光': 3, '高光': 3}
-LIGHT_VALUE_LEVELS = {2.5: 1, 5.0: 2, 7.5: 3}
-LIGHT_RE = re.compile(r'(?:亮度\s*[：:]?\s*)?(' + '|'.join(LIGHT_LEVELS) + r')\s*[：:、，,]?\s*(\d+(?:\.\d+)?)?')
+# 「程序Notes」里的灯光描述：常规光：5 / 弱光：2.5 / 亮度：5 / 亮度：暖光灯、常规光5
+# brightness 由模型侧根据 PRD 判断并填写（int，1/2/3）：
+#   弱光 2.5 等值 -> 1，常规光 5 / 亮度 5 等值 -> 2，高于 5 -> 3
+LIGHT_KEYWORDS = ('弱光', '低光', '常规光', '中光', '强光', '高光')
+LIGHT_RE = re.compile(
+    r'(?:亮度\s*[：:]?\s*)?(?:' + '|'.join(LIGHT_KEYWORDS) + r')\s*[：:、，,]?\s*(?:\d+(?:\.\d+)?)?'
+    r'|亮度\s*[：:]?\s*\d+(?:\.\d+)?'
+)
 
 
 def parse_light(notes):
     """从程序Notes中识别灯光：返回 {'light','lighting','brightness','lightNote'}，无灯光返回 None。
 
-    lighting（isLighting）默认 False，由模型在生成计划时根据 PRD 描述判断后填写。
+    brightness 与 lighting（isLighting）默认分别为 None / False，由模型侧在生成计划时根据 PRD 描述判断后填写。
     """
     text = (notes or '').replace(' ', '')
     match = LIGHT_RE.search(text)
     if not match:
         return None
-    word, value = match.group(1), match.group(2)
-    # 有数值按数值换算档位，没数值时用关键词默认档位
-    level = LIGHT_VALUE_LEVELS.get(float(value), LIGHT_LEVELS[word]) if value else LIGHT_LEVELS[word]
     return {
         'light': True,
         'lighting': False,
-        'brightness': level,
+        'brightness': None,
         'lightNote': match.group(0),
     }
 
@@ -202,6 +202,12 @@ def main():
             'dragInWater': '特殊_脱离水域' not in (row.get('specialRule') or ''),
             'pickSound': '',
             'dropSound': '',
+            # 保留 PRD 原始音效列文本，供阶段 2/3 给命中的各个 Feature 回填音效字段
+            'sound1': row.get('sound1') or '',
+            'sound2': row.get('sound2') or '',
+            'sound3': row.get('sound3') or '',
+            'sound4': row.get('sound4') or '',
+            'interactSound': row.get('interactSound') or '',
             'light': False,
             'lighting': False,
             # 大箱出箱后默认点亮：模型读 PRD 后填写（大箱内家具且名称/说明明确【开箱后默认打开】填 true），
@@ -271,7 +277,13 @@ def main():
             'keepWorldRotation': True,
             # 拖拽朝向变化（DragItem.direct）：由「生成计划时的模型」判断后填写 1（原图朝右）/ -1（原图朝左）/ 0（无）
             'direct': 0,
-            'stack': '通用_堆叠' in (row.get('commonRule') or ''),
+            # 朝向变化特效旋转（FlipRotationFeature）：当 commonRule 含「通用_朝向变化」且有粒子效果或拖动时有粒子效果，
+            # 由「生成计划时的模型」判断后填 true，生成器在特效子节点挂本房间 FlipRotationFeature
+            'flipRotation': False,
+            'flipRotationPositiveZ': 0,
+            'flipRotationNegativeZ': 0,
+            # 物品同时含「通用_堆叠」与「特殊_堆叠_盘子」时仅按 plate-stack 执行（参考 44_167），不置 stack
+            'stack': ('通用_堆叠' in (row.get('commonRule') or '')) and not (kind == 'item' and '特殊_堆叠_盘子' in (row.get('specialRule') or '')),
             'specialRule': row.get('specialRule') or '',
             # 投放区节点名由「生成计划时的模型」判断后填写：trashroom / toiletroom / 空串（生成器只读这个字段）
             'specialArea': '',
@@ -301,8 +313,9 @@ def main():
             # 放置白名单/黑名单：接收方只能收纳指定物品时，模型按 notes 填写物品预制件名，多个用逗号分隔（如 44_96）
             'placementAllowedNames': '',
             'placementExcludedNames': '',
-            # 长条物品容器：容器需要收纳细长物并保持竖直时，模型判断后填写（如 44_97 牙刷杯放 44_96 牙刷）
-            'longItemContainer': False,
+            # 长条物品容器：通用_收纳_敞口 时必须置 true（在 collider 上挂 LongItemPlacement 并勾选 LongItemContainer）；
+            # keepLongItemVertical 仅在容器需要让细长物保持竖直时置 true（如 44_97 牙刷杯放 44_96 牙刷）
+            'longItemContainer': '通用_收纳_敞口' in (row.get('commonRule') or ''),
             'keepLongItemVertical': False,
             'commonRule': row.get('commonRule') or '',
             # 阶段 3 命中并已装配的关键词规则卡 id（由模型填写，如 ["food","unwrap"]），用于验收闭环核对
@@ -415,9 +428,9 @@ def main():
     for e in wrong:
         print(f'   - {e["id"]} {e["name"]}: ' + '; '.join(e['issues']))
     lights = [e for e in plan if e['light']]
-    print(f'[plan] 灯光（isLight + brightness；lighting 由模型按 PRD 判定后填写）：{len(lights)} 行')
+    print(f'[plan] 灯光（isLight；brightness 与 lighting 由模型侧按 PRD 判定后填写）：{len(lights)} 行')
     for e in lights:
-        print(f'   - {e["id"]} {e["name"]}: {e["lightNote"]} -> brightness {e["brightness"]}, isLighting={int(e["lighting"])}')
+        print(f'   - {e["id"]} {e["name"]}: {e["lightNote"]} -> brightness={e["brightness"]}, isLighting={int(e["lighting"])}')
     flotage = [e for e in plan if e['floatState'] in FLOTAGE_STATES]
     print(f'[plan] 浮沉（DragToolFlotage + density + dragInWater）：{len(flotage)} 行')
     for e in flotage:
